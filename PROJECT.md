@@ -5,6 +5,7 @@
 > Dépôt destiné à devenir **public** : aucun secret ni donnée privée dans le code, les tests, les tickets ou l'historique.
 
 ## 1. Le projet en 5 lignes
+
 - **Problème résolu :** avec plusieurs sites en x.eadroma.dev, savoir d'un coup d'œil lesquels répondent, quelle CI est rouge, quelle PR ou alerte Dependabot attend.
 - **Pour qui :** les visiteurs (où aller, ce qui tourne) et le propriétaire (ce qui est rouge).
 - **Ce que fait le produit :** la page d'accueil d'eadroma.dev, un « lanceur » : une carte par site avec son état, puis l'état des dépôts publics choisis ; après connexion Discord du propriétaire, une vue privée (Dependabot, dépôts privés).
@@ -12,6 +13,7 @@
 - **État :** nouveau (lancé le 2026-12-24). Maquette validée : variante A du Designer (artifact « Tableau de bord eadroma.dev », version 1798130669-388b).
 
 ## 2. Comment ça marche
+
 ```
 Navigateur ──GET /api/status──▶ Vercel CDN (cache 5 min, stale-while-revalidate)
                                    │ expiré
@@ -21,6 +23,7 @@ Navigateur ──GET /api/status──▶ Vercel CDN (cache 5 min, stale-while-r
 Navigateur ──GET /api/owner (cookie de session)──▶ api/owner.ts ──▶ Dependabot + dépôts privés (jamais mis en cache public)
 Navigateur ──/api/auth/login ─▶ Discord OAuth ─▶ /api/auth/callback ─▶ cookie de session signé (HttpOnly)
 ```
+
 1. `src/config/sites.ts` et `src/config/repos.ts` listent les sites (nom, hôte, description, couleur, état `live` | `soon`) et les dépôts publics affichés. Fichiers publics, versionnés, validés par un test.
 2. `api/status.ts` lit cette config, vérifie les sites et interroge GitHub, renvoie un JSON au contrat `src/types/status.ts` avec `checkedAt`. En-tête `Cache-Control: public, s-maxage=300, stale-while-revalidate=600`.
 3. Le front (`src/pages/Home.tsx`) affiche le résumé, les cartes et le tableau à partir de ce JSON ; il ne parle jamais à GitHub directement.
@@ -30,22 +33,24 @@ Navigateur ──/api/auth/login ─▶ Discord OAuth ─▶ /api/auth/callback 
 Données : aucune base en V1. Le jeton GitHub et les secrets Discord ne quittent jamais les fonctions serverless.
 
 ## 3. Stack et versions
-| Élément | Choix | Version | Pourquoi |
-|---|---|---|---|
-| Langage | TypeScript strict | 5.x | comme le portfolio |
-| Front | React + Vite | 19 / 6 | comme le portfolio |
-| Style | Tailwind CSS, jetons du design F | 4 | même air de famille (Figtree, JetBrains Mono) |
-| i18n | i18next, FR et EN | comme le portfolio | visiteurs francophones et recruteurs |
-| API | fonctions serverless Vercel (`api/`) | Node 22 | pas de serveur à maintenir |
-| GitHub | `fetch` + GraphQL | — | une seule requête pour tous les dépôts |
-| Tests | Vitest + happy-dom | — | comme le portfolio |
-| Lint / format | ESLint + Prettier | — | `--max-warnings 0` |
-| CI | GitHub Actions | — | sans secret |
-| Hébergement | Vercel Hobby, compte eadromas-projects | — | décision du propriétaire |
+
+| Élément       | Choix                                  | Version            | Pourquoi                                      |
+| ------------- | -------------------------------------- | ------------------ | --------------------------------------------- |
+| Langage       | TypeScript strict                      | 5.x                | comme le portfolio                            |
+| Front         | React + Vite                           | 19 / 6             | comme le portfolio                            |
+| Style         | Tailwind CSS, jetons du design F       | 4                  | même air de famille (Figtree, JetBrains Mono) |
+| i18n          | i18next, FR et EN                      | comme le portfolio | visiteurs francophones et recruteurs          |
+| API           | fonctions serverless Vercel (`api/`)   | Node 22            | pas de serveur à maintenir                    |
+| GitHub        | `fetch` + GraphQL                      | —                  | une seule requête pour tous les dépôts        |
+| Tests         | Vitest + happy-dom                     | —                  | comme le portfolio                            |
+| Lint / format | ESLint + Prettier                      | —                  | `--max-warnings 0`                            |
+| CI            | GitHub Actions                         | —                  | sans secret                                   |
+| Hébergement   | Vercel Hobby, compte eadromas-projects | —                  | décision du propriétaire                      |
 
 Règle de choix : existant → bibliothèque standard → dépendance déjà installée → nouvelle dépendance (justifiée dans le ticket, validée par le Tech Lead).
 
 ## 4. Architecture et arborescence
+
 ```
 api/
   status.ts          # public : sites + dépôts publics, cache CDN 5 min
@@ -63,10 +68,12 @@ src/
   lib/               # fonctions pures (tri des sites, résumé, temps relatif)
   locales/           # fr.json, en.json
 ```
+
 - `src/` n'importe jamais `api/`. `api/` peut importer `src/config` et `src/types`.
 - La liste des dépôts **privés** suivis n'est jamais dans `src/` (elle partirait dans le bundle) : variable `OWNER_REPOS` côté serveur.
 
 ## 5. Bonnes pratiques
+
 - Format Prettier, lint `--max-warnings 0`. Pas de texte en dur dans le JSX (i18n), pas de couleur hex dans `className` (jetons).
 - Typage `strict`, pas de `any`. Le contrat `src/types/status.ts` est la seule source de vérité des formes JSON.
 - Erreurs : une fonction serverless renvoie un JSON d'erreur générique, jamais le message brut de GitHub ou de Discord ; le détail va dans les logs Vercel, sans jeton.
@@ -74,37 +81,43 @@ src/
 - Interdits : jeton côté client, `VITE_` sur un secret, URL de site arbitraire (SSRF) : `api/status` ne vérifie que les hôtes de la config.
 
 ## 6. Commandes
-| But | Commande |
-|---|---|
-| Installer | `npm ci` |
+
+| But             | Commande                                                               |
+| --------------- | ---------------------------------------------------------------------- |
+| Installer       | `npm ci`                                                               |
 | Lancer en local | `vercel dev` (front + api) ou `npm run dev` (front seul, avec fixture) |
-| Tests | `npm test` |
-| Lint + format | `npm run lint && npm run format:check` |
-| Build | `npm run build` |
+| Tests           | `npm test`                                                             |
+| Lint + format   | `npm run lint && npm run format:check`                                 |
+| Build           | `npm run build`                                                        |
 
 ## 7. Définition de prêt / de fini
+
 **Prêt :** but en une phrase, fichiers connus, critères testables, diff relisible en 5 minutes.
 **Fini :** critères cochés, tests ajoutés, CI verte, PR liée (`Closes #n`), ce fichier à jour si l'architecture a bougé.
 
 ## 8. Git et tickets
+
 - Branche `<type>/<n°>-<slug>`, Conventional Commits, adresse noreply GitHub.
 - Une PR = un ticket. Relecture Reviewer obligatoire ; Designer pour l'interface ; Sécurité pour la connexion, le jeton, la CSP et la CI. Seul le propriétaire fusionne vers `main`.
 
 ## 9. Zones sensibles (avis humain)
+
 - Secrets (`GITHUB_TOKEN`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET`, `OWNER_DISCORD_ID`, `OWNER_REPOS`) : variables Vercel, saisies par le propriétaire.
 - Bascule du domaine eadroma.dev (aujourd'hui en 307 vers portfolio.eadroma.dev) : au déploiement, par le propriétaire ou l'Orchestrateur.
 - Passage du dépôt en public : après relecture Sécurité de l'historique, décision du propriétaire.
 
 ## 10. Pièges connus
+
 - Vercel Hobby : un cron ne tourne au plus qu'une fois par jour, d'où la vérification au chargement avec cache CDN (ADR).
 - Une fonction Hobby a une durée limitée : vérifier les sites **en parallèle**, 5 s max chacun.
 - Le cache CDN sert la même réponse à tous : `api/status` ne doit jamais contenir de donnée privée, et `api/owner` jamais de cache public.
 - Un site qui redirige (307) : suivre au plus une redirection et afficher le code final.
 
 ## 11. Décisions (ADR courts)
-| Date | Décision | Alternative écartée | Raison |
-|---|---|---|---|
+
+| Date       | Décision                                      | Alternative écartée          | Raison                                                                         |
+| ---------- | --------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------ |
 | 2026-12-24 | Stack du portfolio (Vite, React, api/ Vercel) | Next.js + Neon (étude du PO) | même stack que le portfolio, connexion Discord réutilisable, pas de base en V1 |
-| 2026-12-24 | Vérification au chargement + cache CDN 5 min | cron Vercel | cron Hobby quotidien seulement |
-| 2026-12-24 | Une requête GraphQL pour tous les dépôts | N appels REST | quota et durée de fonction |
-| 2026-12-24 | Historique 30 jours reporté au jalon suivant | en V1 | demande une vérification périodique hors Vercel (à décider) |
+| 2026-12-24 | Vérification au chargement + cache CDN 5 min  | cron Vercel                  | cron Hobby quotidien seulement                                                 |
+| 2026-12-24 | Une requête GraphQL pour tous les dépôts      | N appels REST                | quota et durée de fonction                                                     |
+| 2026-12-24 | Historique 30 jours reporté au jalon suivant  | en V1                        | demande une vérification périodique hors Vercel (à décider)                    |
