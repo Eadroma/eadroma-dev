@@ -32,7 +32,7 @@ const Header: React.FC = () => {
           </span>
         </a>
         <span className="flex-1" />
-        {/* The footer has the same link: on a phone the header keeps room for theme and sign-in. */}
+        {/* Hidden on a phone, as in mockup A: the footer has the same link. */}
         <a
           href={portfolioUrl}
           className={`hidden min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground sm:flex ${focus}`}
@@ -41,18 +41,6 @@ const Header: React.FC = () => {
           <ArrowUpRight aria-hidden="true" className="size-4" />
         </a>
         <ThemeToggle />
-        {/* Placeholder until the owner's Discord sign-in (#4): focusable, announced as unavailable. */}
-        <button
-          type="button"
-          aria-disabled="true"
-          aria-describedby="login-soon"
-          className={`min-h-11 shrink-0 cursor-not-allowed rounded-md border border-border px-3 text-sm font-semibold text-foreground ${focus}`}
-        >
-          {t('header.login')}
-        </button>
-        <span id="login-soon" hidden>
-          {t('header.loginSoon')}
-        </span>
       </div>
     </header>
   );

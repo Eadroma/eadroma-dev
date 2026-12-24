@@ -1,9 +1,7 @@
 {
   "header": {
     "home": "eadroma.dev, accueil",
-    "portfolio": "Portfolio",
-    "login": "Connexion",
-    "loginSoon": "La connexion arrive bientôt."
+    "portfolio": "Portfolio"
   },
   "theme": {
     "light": "clair",

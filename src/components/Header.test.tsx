@@ -42,8 +42,7 @@ async function render(lng: 'fr' | 'en') {
 
 const byText = (text: string) =>
   [...container.querySelectorAll('a, button')].find((el) => el.textContent === text);
-const themeButton = () =>
-  container.querySelector<HTMLButtonElement>('header button:not([aria-disabled])');
+const themeButton = () => container.querySelector<HTMLButtonElement>('header button');
 
 describe('Header', () => {
   it('renders in French', async () => {
@@ -53,7 +52,6 @@ describe('Header', () => {
       'eadroma.dev, accueil',
     );
     expect(byText('Portfolio')?.getAttribute('href')).toBe('https://portfolio.eadroma.dev/');
-    expect(byText('Connexion')?.getAttribute('aria-disabled')).toBe('true');
     expect(themeButton()?.getAttribute('aria-label')).toBe(
       'Thème : système. Passer au thème clair.',
     );
@@ -68,7 +66,6 @@ describe('Header', () => {
     expect(container.querySelector('a[href="/"]')?.getAttribute('aria-label')).toBe(
       'eadroma.dev, home',
     );
-    expect(byText('Sign in')?.getAttribute('aria-disabled')).toBe('true');
     expect(themeButton()?.getAttribute('aria-label')).toBe(
       'Theme: system. Switch to the light theme.',
     );
@@ -94,12 +91,11 @@ describe('Header', () => {
     expect(window.localStorage.getItem('eadroma-theme')).toBeNull();
   });
 
-  it('gives the sign-in placeholder no action', async () => {
+  it('has no sign-in button until #4, the theme toggle last', async () => {
     await render('fr');
-    const login = byText('Connexion') as HTMLButtonElement;
-    expect(login.onclick).toBeNull();
-    expect(document.getElementById(login.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'La connexion arrive bientôt.',
-    );
+    const header = container.querySelector('header > div');
+    expect(header?.querySelectorAll('button')).toHaveLength(1);
+    expect(header?.lastElementChild).toBe(themeButton());
+    expect(container.textContent).not.toMatch(/Connexion|Sign in/);
   });
 });
