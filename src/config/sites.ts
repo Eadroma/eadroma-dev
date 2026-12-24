@@ -30,7 +30,7 @@ export const sites: SiteConfig[] = [
     host: 'pokemmo.eadroma.dev',
     description: {
       fr: 'Pokédex, team builder, alphas et essaims en direct.',
-      en: 'Pokédex, team builder, live alphas and hordes.',
+      en: 'Pokédex, team builder, live alphas and swarms.',
     },
     color: '#f23f43',
     state: 'live',
@@ -40,8 +40,8 @@ export const sites: SiteConfig[] = [
     name: 'Atelier',
     host: 'atelier.eadroma.dev',
     description: {
-      fr: 'Démo de portfolio pour l’Atelier du Rêve.',
-      en: 'Portfolio demo for l’Atelier du Rêve.',
+      fr: 'Démo de portfolio pour L’Atelier du Rêve.',
+      en: 'Portfolio demo for L’Atelier du Rêve.',
     },
     color: '#9b84ec',
     state: 'live',
@@ -51,8 +51,8 @@ export const sites: SiteConfig[] = [
     name: 'Dashboard',
     host: 'dashboard.eadroma.dev',
     description: {
-      fr: 'Démo de l’extension « nouvel onglet ».',
-      en: 'Demo of the new tab extension.',
+      fr: 'Démo de l’extension Chrome « nouvel onglet ».',
+      en: 'Demo of the new-tab Chrome extension.',
     },
     color: '#eb459e',
     state: 'soon',
@@ -73,8 +73,8 @@ export const sites: SiteConfig[] = [
     name: 'Agents',
     host: 'agents.eadroma.dev',
     description: {
-      fr: 'Mesure du travail des agents IA.',
-      en: 'Measuring the work of AI agents.',
+      fr: 'Suivi des PR ouvertes par les agents IA.',
+      en: 'Tracking pull requests opened by AI agents.',
     },
     color: '#00a8fc',
     state: 'soon',
