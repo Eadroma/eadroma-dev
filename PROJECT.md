@@ -61,12 +61,14 @@ api/
     github.ts        # client GraphQL/REST GitHub (seul fichier qui lit GITHUB_TOKEN)
     session.ts       # cookie signé HMAC (SESSION_SECRET)
 src/
-  config/            # sites.ts, repos.ts (+ ownerRepos.ts côté api seulement si privé)
+  config/            # sites.ts, repos.ts, links.ts ; types.ts et validate.ts (testés par config.test.ts)
   types/status.ts    # contrat JSON partagé api ↔ front
+  fixtures/          # status.json, exemple du contrat (vérifié par status.test.ts)
   components/        # Header, Summary, SiteCard, RepoTable, OwnerPanel, ...
   pages/Home.tsx
-  lib/               # fonctions pures (tri des sites, résumé, temps relatif)
-  locales/           # fr.json, en.json
+  lib/               # fonctions pures (thème, tri des sites, résumé, temps relatif)
+  locales/           # fr.json, en.json (mêmes clés, testé)
+vercel.json          # réécriture SPA, CSP et en-têtes, cache /assets/ (vérifiés par vercel.test.ts)
 ```
 
 - `src/` n'importe jamais `api/`. `api/` peut importer `src/config` et `src/types`.
@@ -82,13 +84,14 @@ src/
 
 ## 6. Commandes
 
-| But             | Commande                                                               |
-| --------------- | ---------------------------------------------------------------------- |
-| Installer       | `npm ci`                                                               |
-| Lancer en local | `vercel dev` (front + api) ou `npm run dev` (front seul, avec fixture) |
-| Tests           | `npm test`                                                             |
-| Lint + format   | `npm run lint && npm run format:check`                                 |
-| Build           | `npm run build`                                                        |
+| But               | Commande                                                                |
+| ----------------- | ----------------------------------------------------------------------- |
+| Installer         | `npm ci`                                                                |
+| Lancer en local   | `vercel dev` (front + api) ou `npm run dev` (front seul, avec fixture)  |
+| Build sous la CSP | `npm run build && npm run preview` (sert les en-têtes de `vercel.json`) |
+| Tests             | `npm test`                                                              |
+| Lint + format     | `npm run lint && npm run format:check`                                  |
+| Build             | `npm run build`                                                         |
 
 ## 7. Définition de prêt / de fini
 
@@ -112,6 +115,10 @@ src/
 - Une fonction Hobby a une durée limitée : vérifier les sites **en parallèle**, 5 s max chacun.
 - Le cache CDN sert la même réponse à tous : `api/status` ne doit jamais contenir de donnée privée, et `api/owner` jamais de cache public.
 - Un site qui redirige (307) : suivre au plus une redirection et afficher le code final.
+- Le script en ligne de `index.html` (thème avant le premier rendu) est autorisé par son hash dans la CSP de `vercel.json` : modifier l'un sans l'autre le bloque en production (`vercel.test.ts` échoue).
+- `/assets/` est exclu de la réécriture SPA : un ancien fichier haché demandé après un déploiement répond 404, au lieu d'un `index.html` mis en cache un an.
+- `--link` n'atteint que 4,16:1 sur `--background` en clair : il est réservé aux cartes (`contrast.test.ts`).
+- Node 25 et plus ont leur propre `localStorage`, vide sans `--localstorage-file`, qui masque celui de happy-dom : lancer les tests sous Node 22 (comme la CI) ou avec `NODE_OPTIONS=--no-webstorage`.
 
 ## 11. Décisions (ADR courts)
 
