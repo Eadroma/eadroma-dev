@@ -23,12 +23,12 @@ describe('src/config', () => {
     expect(validateRepos(repos, sites)).toEqual([]);
   });
 
-  it('lists the 7 sites of the mockup, live then soon', () => {
+  it('lists the 7 sites of the mockup, only the portfolio live', () => {
     expect(sites.map((s) => [s.id, s.state])).toEqual([
       ['portfolio', 'live'],
-      ['budget', 'live'],
-      ['pokemmo', 'live'],
-      ['atelier', 'live'],
+      ['budget', 'soon'],
+      ['pokemmo', 'soon'],
+      ['atelier', 'soon'],
       ['dashboard', 'soon'],
       ['al', 'soon'],
       ['agents', 'soon'],

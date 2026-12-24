@@ -22,7 +22,7 @@ export const sites: SiteConfig[] = [
       en: 'BudgetPlanner: ledger and budget tracking.',
     },
     color: '#3ba55c',
-    state: 'live',
+    state: 'soon',
   },
   {
     id: 'pokemmo',
@@ -33,7 +33,7 @@ export const sites: SiteConfig[] = [
       en: 'Pokédex, team builder, live alphas and swarms.',
     },
     color: '#f23f43',
-    state: 'live',
+    state: 'soon',
   },
   {
     id: 'atelier',
@@ -44,7 +44,7 @@ export const sites: SiteConfig[] = [
       en: 'Portfolio demo for L’Atelier du Rêve.',
     },
     color: '#9b84ec',
-    state: 'live',
+    state: 'soon',
   },
   {
     id: 'dashboard',

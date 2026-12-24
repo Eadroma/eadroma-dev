@@ -2,9 +2,9 @@
   "checkedAt": "2026-12-24T15:36:00.000Z",
   "sites": [
     { "id": "portfolio", "state": "up", "httpStatus": 200, "ms": 184 },
-    { "id": "budget", "state": "slow", "httpStatus": 200, "ms": 1400 },
-    { "id": "pokemmo", "state": "up", "httpStatus": 200, "ms": 96 },
-    { "id": "atelier", "state": "down", "httpStatus": 503, "ms": 210 },
+    { "id": "budget", "state": "soon" },
+    { "id": "pokemmo", "state": "soon" },
+    { "id": "atelier", "state": "soon" },
     { "id": "dashboard", "state": "soon" },
     { "id": "al", "state": "soon" },
     { "id": "agents", "state": "soon" }
