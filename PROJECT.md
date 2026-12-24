@@ -118,7 +118,7 @@ vercel.json          # réécriture SPA, CSP et en-têtes, cache /assets/ (véri
 - Le script en ligne de `index.html` (thème avant le premier rendu) est autorisé par son hash dans la CSP de `vercel.json` : modifier l'un sans l'autre le bloque en production (`vercel.test.ts` échoue).
 - `/assets/` est exclu de la réécriture SPA : un ancien fichier haché demandé après un déploiement répond 404, au lieu d'un `index.html` mis en cache un an.
 - `--link` n'atteint que 4,16:1 sur `--background` en clair : il est réservé aux cartes (`contrast.test.ts`).
-- Node 25 et plus ont leur propre `localStorage`, vide sans `--localstorage-file`, qui masque celui de happy-dom : lancer les tests sous Node 22 (comme la CI) ou avec `NODE_OPTIONS=--no-webstorage`.
+- Node 25 et plus ont leur propre `localStorage`, vide sans `--localstorage-file`, qui masque celui de happy-dom : `vite.config.ts` lance les workers de Vitest avec `--no-experimental-webstorage` (accepté aussi par Node 22). `.nvmrc` fixe Node 22, comme la CI et Vercel.
 
 ## 11. Décisions (ADR courts)
 

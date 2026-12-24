@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
@@ -32,6 +33,11 @@ export default defineConfig({
   build: { assetsInlineLimit },
   preview: { headers: productionHeaders() },
   plugins: [react(), tailwindcss()],
+  test: {
+    // Node 25+ has its own localStorage, undefined without --localstorage-file, and it hides
+    // happy-dom's. Node 22 accepts the flag too, so the tests run the same on both.
+    execArgv: ['--no-experimental-webstorage'],
+  },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
