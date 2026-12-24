@@ -1,0 +1,82 @@
+import type { SiteConfig } from './types';
+
+/**
+ * Every x.eadroma.dev site shown on the home page, in this order. Public and bundled: nothing
+ * private goes here. src/config/validate.ts checks it (src/config/config.test.ts).
+ */
+export const sites: SiteConfig[] = [
+  {
+    id: 'portfolio',
+    name: 'Portfolio',
+    host: 'portfolio.eadroma.dev',
+    description: { fr: 'Profil, projets et contact.', en: 'Profile, projects and contact.' },
+    color: '#5865f2',
+    state: 'live',
+  },
+  {
+    id: 'budget',
+    name: 'Budget',
+    host: 'budget.eadroma.dev',
+    description: {
+      fr: 'BudgetPlanner : registre et suivi de budget.',
+      en: 'BudgetPlanner: ledger and budget tracking.',
+    },
+    color: '#3ba55c',
+    state: 'live',
+  },
+  {
+    id: 'pokemmo',
+    name: 'PokeMMO',
+    host: 'pokemmo.eadroma.dev',
+    description: {
+      fr: 'Pokédex, team builder, alphas et essaims en direct.',
+      en: 'Pokédex, team builder, live alphas and hordes.',
+    },
+    color: '#f23f43',
+    state: 'live',
+  },
+  {
+    id: 'atelier',
+    name: 'Atelier',
+    host: 'atelier.eadroma.dev',
+    description: {
+      fr: 'Démo de portfolio pour l’Atelier du Rêve.',
+      en: 'Portfolio demo for l’Atelier du Rêve.',
+    },
+    color: '#9b84ec',
+    state: 'live',
+  },
+  {
+    id: 'dashboard',
+    name: 'Dashboard',
+    host: 'dashboard.eadroma.dev',
+    description: {
+      fr: 'Démo de l’extension « nouvel onglet ».',
+      en: 'Demo of the new tab extension.',
+    },
+    color: '#eb459e',
+    state: 'soon',
+  },
+  {
+    id: 'al',
+    name: 'AL',
+    host: 'al.eadroma.dev',
+    description: {
+      fr: 'Démo en lecture seule d’AL-command-center.',
+      en: 'Read-only demo of AL-command-center.',
+    },
+    color: '#f0b232',
+    state: 'soon',
+  },
+  {
+    id: 'agents',
+    name: 'Agents',
+    host: 'agents.eadroma.dev',
+    description: {
+      fr: 'Mesure du travail des agents IA.',
+      en: 'Measuring the work of AI agents.',
+    },
+    color: '#00a8fc',
+    state: 'soon',
+  },
+];
