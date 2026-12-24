@@ -1,0 +1,23 @@
+{
+  "header": {
+    "home": "eadroma.dev, accueil",
+    "portfolio": "Portfolio",
+    "login": "Connexion",
+    "loginSoon": "La connexion arrive bientôt."
+  },
+  "theme": {
+    "light": "clair",
+    "dark": "sombre",
+    "system": "système",
+    "toggle": "Thème : {{current}}. Passer au thème {{next}}."
+  },
+  "home": {
+    "title": "Sites et projets",
+    "subtitle": "Chaque site en x.eadroma.dev, et l’état de ses dépôts."
+  },
+  "footer": {
+    "label": "Liens",
+    "portfolio": "Portfolio",
+    "source": "Code source"
+  }
+}

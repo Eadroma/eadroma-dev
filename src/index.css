@@ -1,0 +1,103 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/jetbrains-mono';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Tokens of the portfolio's design F (Eadroma/Discord-Portfolio, src/index.css): Discord's palette
+   behind shadcn names. Components use these utilities (bg-card, text-muted-foreground…), never hex:
+   lint enforces it. Data colors (a site's own color, a GitHub language) go in `style`. */
+@theme inline {
+  --font-sans: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+  /* Hosts, codes and times; self-hosted like Figtree (CSP font-src 'self'). */
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  /* Running text; text-xs stays for uppercase labels and badges. */
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-text: var(--destructive-text);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  /* Status dots (Discord presence): never alone, a word always sits next to them. */
+  --color-online: var(--online);
+  --color-online-text: var(--online-text);
+  --color-idle: var(--idle);
+  --color-idle-text: var(--idle-text);
+  --color-soon: var(--soon);
+}
+
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: #f2f3f5;
+  --foreground: #060607;
+  --card: #ffffff;
+  --card-foreground: #060607;
+  --primary: #5865f2;
+  --primary-foreground: #ffffff;
+  --primary-hover: #4752c4;
+  --secondary: #ebedef;
+  --secondary-foreground: #060607;
+  --muted-foreground: #4e5058;
+  --accent: #e3e5e8;
+  --accent-foreground: #060607;
+  --destructive: #da373c;
+  --border: #dcdee1;
+  --ring: #5865f2;
+  --link: #006ce7;
+  --online: #23a55a;
+  --idle: #f0b232;
+  --soon: #80848e;
+  /* --online and --idle are for dots; text needs these darker shades to reach 4.5:1 on --card and --secondary. */
+  --online-text: #18773f;
+  --idle-text: #8a6200;
+  /* Error text; dots and borders keep --destructive. */
+  --destructive-text: #b42318;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #1e1f22;
+  --foreground: #f2f3f5;
+  --card: #2b2d31;
+  --card-foreground: #f2f3f5;
+  --secondary: #313338;
+  --secondary-foreground: #f2f3f5;
+  --muted-foreground: #b5bac1;
+  --accent: #393c41;
+  --accent-foreground: #f2f3f5;
+  --destructive: #f23f43;
+  --border: #3f4147;
+  --link: #00a8fc;
+  --online-text: #34c46f;
+  --idle-text: #f0b232;
+  --destructive-text: #fa777c;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans text-body;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
