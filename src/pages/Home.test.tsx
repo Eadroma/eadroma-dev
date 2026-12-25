@@ -49,6 +49,8 @@ async function render(fetchMock: ReturnType<typeof vi.fn>) {
 const plain = (el: Element | null | undefined) =>
   (el?.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ');
 const text = () => plain(container);
+const statusCalls = (mock: ReturnType<typeof vi.fn>) =>
+  mock.mock.calls.filter((call) => (call as unknown[])[0] === '/api/status').length;
 const cards = () => [...container.querySelectorAll('article')];
 const cardName = (card: Element) => card.querySelector('h3')?.textContent;
 
@@ -215,7 +217,8 @@ describe('Home', () => {
       retry?.click();
       await Promise.resolve();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // OwnerPanel asks /api/me once too: count the status requests only.
+    expect(statusCalls(fetchMock)).toBe(2);
     expect(cards()).toHaveLength(7);
     // Success: focus stays on a stable point, the title, never on body.
     expect(document.activeElement).toBe(container.querySelector('h1'));
@@ -295,5 +298,34 @@ describe('the exact time tooltip', () => {
     expect(plain(tooltip())).toMatch(/^24 décembre 2026 à \d{2}:36$/);
     escape();
     expect(tooltip()?.className).toContain('hidden');
+  });
+});
+
+describe('Home, owner view', () => {
+  const byUrl = (urls: Record<string, () => Promise<Response>>) =>
+    vi.fn((url: string) => (url in urls ? urls[url]() : json({}, 404)));
+
+  it('does not render the owner view nor ask /api/owner for a visitor', async () => {
+    const fetchMock = byUrl({
+      '/api/status': () => json(fixture),
+      '/api/me': () => json({ error: 'unauthenticated' }, 401),
+    });
+    await render(fetchMock);
+    expect(text()).not.toContain('Vue propriétaire');
+    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/api/owner');
+  });
+
+  it('puts the owner view under the public repositories once signed in', async () => {
+    const fetchMock = byUrl({
+      '/api/status': () => json(fixture),
+      '/api/me': () => json({ owner: true, name: 'Owner', avatar: null }),
+      '/api/owner': () => json({ checkedAt: fixture.checkedAt, alerts: [], repos: [] }),
+    });
+    await render(fetchMock);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const titles = [...container.querySelectorAll('h2')].map((h) => h.id);
+    expect(titles).toEqual(['sites-title', 'repos-title', 'owner-title']);
   });
 });

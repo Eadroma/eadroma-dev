@@ -84,5 +84,35 @@
     "en": "anglais",
     "fr": "français",
     "switch": "Langue : {{current}}. Passer en {{next}} ({{code}})."
+  },
+  "owner": {
+    "title": "Vue propriétaire",
+    "onlyYou": "Toi seul",
+    "loading": "Chargement de la vue propriétaire…",
+    "error": "Vue propriétaire indisponible pour le moment.",
+    "alertsLabel": "Alertes Dependabot",
+    "reposLabel": "Dépôts suivis",
+    "alerts_one": "{{count}} alerte",
+    "alerts_other": "{{count}} alertes",
+    "alertsMore": "Plus de {{count}} alertes",
+    "severity": {
+      "critical_one": "{{count}} critique",
+      "critical_other": "{{count}} critiques",
+      "high_one": "{{count}} haute",
+      "high_other": "{{count}} hautes",
+      "medium_one": "{{count}} moyenne",
+      "medium_other": "{{count}} moyennes",
+      "low_one": "{{count}} faible",
+      "low_other": "{{count}} faibles"
+    },
+    "packages": "Paquets touchés :",
+    "noAlerts": "Aucune alerte ouverte.",
+    "alertsForbidden": "Alertes Dependabot incomplètes : le jeton GitHub n’a pas le droit « Dependabot alerts: read » sur tous les dépôts.",
+    "alertsUnavailable": "Alertes Dependabot incomplètes : GitHub n’a pas répondu.",
+    "reposUnavailable": "État des dépôts suivis indisponible : GitHub n’a pas répondu.",
+    "noRepos": "Aucun dépôt suivi.",
+    "private": "privé",
+    "public": "public",
+    "reposForbidden": "Dépôts suivis incomplets : le jeton n’a pas accès à tous les dépôts."
   }
 }

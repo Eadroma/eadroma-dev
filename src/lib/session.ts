@@ -32,10 +32,33 @@ export async function fetchMe(signal?: AbortSignal): Promise<Me | null> {
   }
 }
 
+/** Sent on window after a successful sign-out: private views (OwnerPanel) clear themselves. */
+export const LOGOUT_EVENT = 'owner-logout';
+
+let shared: Promise<Me | null> | null = null;
+
+/**
+ * /api/me for the components of one render: callers in the same task share one request, so
+ * AccountMenu and OwnerPanel, whose effects run together, make a single request. The share ends
+ * at the next microtask, so a slow or hung request never answers a later caller (a sign-out or a
+ * 401 is never reused). It takes no signal: one caller leaving must not cancel the other's answer,
+ * each ignores it on its own instead.
+ */
+export function sharedMe(): Promise<Me | null> {
+  if (!shared) {
+    shared = fetchMe();
+    queueMicrotask(() => {
+      shared = null;
+    });
+  }
+  return shared;
+}
+
 /** True when the server cleared the session cookie. */
 export async function logout(): Promise<boolean> {
   try {
     const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    if (res.ok) window.dispatchEvent(new Event(LOGOUT_EVENT));
     return res.ok;
   } catch {
     return false;
