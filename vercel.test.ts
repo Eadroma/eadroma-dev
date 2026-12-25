@@ -124,3 +124,28 @@ describe('SPA rewrite', () => {
     }
   });
 });
+
+describe('status.eadroma.dev redirect', () => {
+  const redirects = (
+    JSON.parse(read('vercel.json')) as {
+      redirects?: {
+        source: string;
+        has?: { type: string; value: string }[];
+        destination: string;
+        permanent?: boolean;
+      }[];
+    }
+  ).redirects;
+
+  it('sends every path of status.eadroma.dev to eadroma.dev with a 308', () => {
+    // permanent: true is a 308, which keeps the method; the path is kept by :path*.
+    expect(redirects).toEqual([
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'status.eadroma.dev' }],
+        destination: 'https://eadroma.dev/:path*',
+        permanent: true,
+      },
+    ]);
+  });
+});
