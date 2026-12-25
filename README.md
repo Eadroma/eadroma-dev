@@ -116,8 +116,8 @@ not examples.
 
 Both are fine-grained personal access tokens with **read-only** repository permissions.
 `GITHUB_TOKEN` is scoped to the public repositories in `src/config/repos.ts`, with no private
-permission. `OWNER_GITHUB_TOKEN` is scoped to `OWNER_REPOS` and the public repositories whose
-Dependabot alerts you want (Metadata, Dependabot alerts, Pull requests, Commit statuses); without
+permission. `OWNER_GITHUB_TOKEN` is scoped to every public repository in `src/config/repos.ts` and every
+`OWNER_REPOS` repository, since alerts are read on all of them (Metadata, Dependabot alerts, Pull requests, Commit statuses); without
 it, the owner view reports GitHub as unavailable. See `docs/DEPLOY.md`, step 2. The app never
 writes to GitHub.
 

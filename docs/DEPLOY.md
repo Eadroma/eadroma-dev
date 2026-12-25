@@ -31,7 +31,7 @@ Durée : environ 45 minutes. Il faut un accès au compte Vercel `eadromas-projec
 Deux jetons fine-grained, en lecture seule, chacun avec son propre accès et sa propre date d'expiration :
 
 - `GITHUB_TOKEN`, le jeton **public** : seulement `api/status` (public, mis en cache). Dépôts publics affichés seulement, aucune permission privée.
-- `OWNER_GITHUB_TOKEN`, le jeton **privé** : seulement `api/owner` (après connexion). Dépôts de `OWNER_REPOS` et dépôts publics dont tu veux les alertes Dependabot.
+- `OWNER_GITHUB_TOKEN`, le jeton **privé** : seulement `api/owner` (après connexion). Tous les dépôts publics de `src/config/repos.ts` **et** tous ceux de `OWNER_REPOS` : la vue privée lit les alertes Dependabot de chacun.
 
 Le code n'a qu'un endroit qui choisit le jeton des appels privés : `ownerToken()` dans `api/_lib/github.ts`. Il lit `OWNER_GITHUB_TOKEN` et ne retombe jamais sur `GITHUB_TOKEN` : sans lui, la vue privée affiche ses erreurs « GitHub n’a pas répondu » sans appeler GitHub (journal Vercel : `github: OWNER_GITHUB_TOKEN is not set`). Si `api/status` a un bug ou si le jeton public fuit, les dépôts privés restent hors d'atteinte.
 
@@ -39,22 +39,27 @@ Le code n'a qu'un endroit qui choisit le jeton des appels privés : `ownerToken(
 
 Même procédure pour les deux, en changeant le nom, les dépôts (2.2) et les permissions (2.3).
 
-1. GitHub, **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens**, **Generate new token**.
-2. **Token name** : `eadroma-dev-public` ou `eadroma-dev-owner`. **Description** : « tableau de bord eadroma.dev, lecture seule ».
-3. **Expiration** : une date, par exemple dans 90 jours. Note-la dans ton agenda, une ligne par jeton. À l'expiration de `GITHUB_TOKEN`, les dépôts s'affichent sans état ; à celle de `OWNER_GITHUB_TOKEN`, la vue privée échoue (journal Vercel). Crée un nouveau jeton, remplace la variable (étape 2.4), puis redéploie.
-4. **Resource owner** : ton compte.
-5. **Repository access** : **Only select repositories**, la liste de l'étape 2.2.
-6. **Permissions**, **Repository permissions**, toutes en **Read-only**, aucune en écriture : le tableau de l'étape 2.3.
-7. **Generate token**, copie-le dans ton gestionnaire de mots de passe.
+Ordre conseillé, pour que le jeton public n'ait jamais accès au privé :
+
+1. Crée d'abord `OWNER_GITHUB_TOKEN` et saisis-le dans Vercel (étape 4).
+2. Puis `GITHUB_TOKEN` : réduis l'ancien jeton aux seuls dépôts publics affichés, sans **Dependabot alerts**. S'il avait accès à un dépôt privé, supprime-le plutôt (**Delete**) et crée-en un nouveau, limité de même, puis remplace la variable dans Vercel.
+
+3. GitHub, **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens**, **Generate new token**.
+4. **Token name** : `eadroma-dev-public` ou `eadroma-dev-owner`. **Description** : « tableau de bord eadroma.dev, lecture seule ».
+5. **Expiration** : une date, par exemple dans 90 jours. Note-la dans ton agenda, une ligne par jeton. À l'expiration de `GITHUB_TOKEN`, les dépôts s'affichent sans état ; à celle de `OWNER_GITHUB_TOKEN`, la vue privée échoue (journal Vercel). Crée un nouveau jeton, remplace la variable (étape 2.4), puis redéploie.
+6. **Resource owner** : ton compte.
+7. **Repository access** : **Only select repositories**, la liste de l'étape 2.2.
+8. **Permissions**, **Repository permissions**, toutes en **Read-only**, aucune en écriture : le tableau de l'étape 2.3.
+9. **Generate token**, copie-le dans ton gestionnaire de mots de passe.
 
 ### 2.2 Dépôts de chaque jeton
 
-| Jeton                | **Repository access** (**Only select repositories**)                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `GITHUB_TOKEN`       | les dépôts publics affichés (`src/config/repos.ts`), **aucun** dépôt privé                                                            |
-| `OWNER_GITHUB_TOKEN` | chaque dépôt de `OWNER_REPOS`, privés compris, **et** les dépôts publics de `src/config/repos.ts` dont tu veux les alertes Dependabot |
+| Jeton                | **Repository access** (**Only select repositories**)                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GITHUB_TOKEN`       | les dépôts publics affichés (`src/config/repos.ts`), **aucun** dépôt privé                             |
+| `OWNER_GITHUB_TOKEN` | chaque dépôt de `OWNER_REPOS`, privés compris, **et** tous les dépôts publics de `src/config/repos.ts` |
 
-Les alertes sont lues sur les dépôts publics de la config **et** sur ceux de `OWNER_REPOS`. Un dépôt public absent de `OWNER_GITHUB_TOKEN` affiche « Alertes Dependabot incomplètes » dans la vue privée, sans rien casser d'autre.
+Les alertes sont lues sur les dépôts publics de la config **et** sur ceux de `OWNER_REPOS`. Un seul dépôt oublié dans `OWNER_GITHUB_TOKEN` affiche « Alertes Dependabot incomplètes » en permanence dans la vue privée : coche-les tous.
 
 ### 2.3 Permissions
 

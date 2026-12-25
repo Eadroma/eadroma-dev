@@ -442,6 +442,8 @@ describe('ownerToken', () => {
     vi.stubEnv('GITHUB_TOKEN', 'public-token');
     vi.stubEnv('OWNER_GITHUB_TOKEN', 'owner-token');
     expect(ownerToken()).toBe('owner-token');
+    vi.stubEnv('OWNER_GITHUB_TOKEN', ' owner-token\n');
+    expect(ownerToken()).toBe('owner-token');
     const graphql = answer({ data: { r0: node('SUCCESS') } });
     await fetchOwnerRepos(repos.slice(0, 1), { fetch: graphql });
     const rest = answer([]);
@@ -450,10 +452,10 @@ describe('ownerToken', () => {
     expect(auth(rest)).toBe('bearer owner-token');
   });
 
-  it('never falls back on GITHUB_TOKEN: missing or empty, no private call reaches GitHub', async () => {
+  it('never falls back on GITHUB_TOKEN: missing, empty or spaces, no private call reaches GitHub', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.stubEnv('GITHUB_TOKEN', 'public-token');
-    for (const value of [undefined, '']) {
+    for (const value of [undefined, '', '  \n ']) {
       vi.stubEnv('OWNER_GITHUB_TOKEN', value);
       expect(ownerToken()).toBeUndefined();
       const fetch = answer({ data: { r0: node('SUCCESS') } });

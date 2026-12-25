@@ -132,10 +132,10 @@ const headers = (token: string) => ({
  * The token of every private call (fetchOwnerRepos, fetchDependabotAlerts), chosen here only:
  * OWNER_GITHUB_TOKEN, never GITHUB_TOKEN. The public token only sees the public repositories, so a
  * bug in the cached /api/status or a leak of that token leaves the private ones out of reach.
- * Missing or empty, the private calls fail as with no token at all (`unavailable`), GitHub untouched.
+ * Missing, empty or only spaces, the private calls fail as with no token at all (`unavailable`), GitHub untouched.
  */
 export function ownerToken(): string | undefined {
-  const token = process.env.OWNER_GITHUB_TOKEN;
+  const token = process.env.OWNER_GITHUB_TOKEN?.trim();
   if (token) return token;
   console.warn('github: OWNER_GITHUB_TOKEN is not set');
   return undefined;
