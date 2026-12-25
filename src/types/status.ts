@@ -37,7 +37,7 @@ export interface RepoStatus {
 export interface StatusResponse {
   /** ISO 8601 time the checks ran. */
   checkedAt: string;
-  /** True when the last check failed and these are the previous values. */
+  /** True when GitHub did not answer: `repos` is then empty. */
   stale?: boolean;
   sites: SiteStatus[];
   repos: RepoStatus[];
