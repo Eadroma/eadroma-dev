@@ -22,7 +22,7 @@ Durée : environ 45 minutes. Il faut un accès au compte Vercel `eadromas-projec
 3. Ne lance pas encore le déploiement de production si l'écran le propose. Va d'abord saisir les variables (étape 2). Un déploiement sans variables fonctionne quand même : la connexion est désactivée et les dépôts s'affichent sans état.
 4. **Settings**, **Deployment Protection** : garde **Vercel Authentication** sur les previews (réglage par défaut). La preview n'est alors visible que par toi.
 5. **Settings**, **Git** : garde **Git Fork Protection** activée. N'autorise jamais le déploiement d'une PR externe sans avoir lu son code : une preview tourne avec les variables de l'environnement Preview.
-6. Option plus stricte : ne donne à l'environnement **Preview** ni `OWNER_REPOS` ni le jeton privé (`OWNER_GITHUB_TOKEN`, cas B), et teste la vue privée seulement en production (étape 7).
+6. Option plus stricte : ne donne à l'environnement **Preview** ni `OWNER_REPOS` ni le jeton privé (`OWNER_GITHUB_TOKEN`, cas B), et teste la vue privée seulement en production (étape 7). Dans le cas A, il n'y a qu'un seul jeton, et il a accès aux dépôts privés : retirer `OWNER_REPOS` de Preview ne suffit donc pas. Preview doit alors recevoir un `GITHUB_TOKEN` distinct, limité aux dépôts publics affichés et sans **Dependabot alerts**, ou aucun jeton.
 
 ---
 
@@ -63,7 +63,7 @@ Avis DevOps, pour éclairer le choix sans le trancher : B sépare mieux la parti
    | Dependabot alerts | alertes ouvertes, vue privée                                                    |
 
    Deux points à vérifier à la création du jeton :
-   - Essaie d'abord **sans Contents** : **Metadata** suffit peut-être pour lire la branche par défaut (`defaultBranchRef`) et la date du dernier commit (`committedDate`). N'ajoute **Contents** que si les états des dépôts restent vides.
+   - Essaie d'abord **sans Contents** : **Metadata** suffit peut-être pour lire la branche par défaut (`defaultBranchRef`) et la date du dernier commit (`committedDate`). Les dépôts publics restent lisibles sans Contents : fais donc le test dans la vue privée. Si la vue privée affiche « Dépôts suivis incomplets », vérifie la sélection des dépôts (**Repository access**), puis ajoute **Contents**.
    - La permission **Checks** n'existe peut-être pas pour les jetons fine-grained. Dans ce cas, **Commit statuses** suffit.
 
 7. **Generate token**, copie-le dans ton gestionnaire de mots de passe. C'est `GITHUB_TOKEN`.
@@ -126,7 +126,7 @@ Après la saisie : **Deployments**, dernier déploiement de preview, **Redeploy*
 **Valider la V1 sur la preview** (adresse de branche, connecté à Vercel) :
 
 - la page s'affiche, les cartes et le tableau des dépôts ont un état ;
-- **Connexion** (en haut à droite ; **Sign in** en anglais) : Discord renvoie sur la preview et la vue privée apparaît (alertes Dependabot, dépôts de `OWNER_REPOS`) ;
+- sauf si tu as pris l'option stricte de l'étape 1 : **Connexion** (en haut à droite ; **Sign in** en anglais) : Discord renvoie sur la preview et la vue privée apparaît (alertes Dependabot, dépôts de `OWNER_REPOS`) ;
 - menu du compte (la pastille à ton initiale, en haut à droite), **Déconnexion** (**Sign out**) : la vue privée disparaît.
 
 La connexion demande `prompt=none` : si tu as déjà autorisé l'application, Discord revient sans afficher son écran. La première fois, ou si Discord refuse de sauter l'écran, il peut l'afficher ou renvoyer une erreur. Note ce que tu vois : ce comportement n'a pas encore été vérifié en vrai.
@@ -240,6 +240,7 @@ CSP en vrai : ouvre `https://eadroma.dev` dans le navigateur, puis la console (F
 | Discord affiche « redirect_uri invalide »                                                        | l'adresse exacte `https://<domaine>/api/auth/callback` n'est pas dans **OAuth2**, **Redirects**                                                                                                       |
 | Retour de Discord sur « La connexion n’a pas abouti. », sans session                             | `OWNER_DISCORD_ID` ne correspond pas au compte utilisé (journal Vercel : `auth/callback: not the owner`)                                                                                              |
 | Dépôts sans état, vue privée en erreur                                                           | `GITHUB_TOKEN` absent, expiré, ou sans accès au dépôt (étape 2)                                                                                                                                       |
+| État de CI absent ou partiel pour un dépôt privé qui tourne sur Actions                          | jeton sans **Checks** (permission peut-être absente des jetons fine-grained, étape 2.2) : seuls les statuts classiques sont lus. Non vérifié                                                          |
 | Une entrée de `OWNER_REPOS` est ignorée                                                          | format invalide (pas `owner/name`), doublon, ou au-delà de la 20e (le journal `owner: ignored OWNER_REPOS entry #n` donne sa position et la raison, sans la valeur)                                   |
 | `status.eadroma.dev` affiche le site au lieu de rediriger                                        | la règle `redirects` n'est pas dans le déploiement de production, ou l'hôte est mal écrit                                                                                                             |
 | `eadroma.dev` redirige encore vers le portfolio                                                  | le domaine est toujours rattaché au projet du portfolio (étape 5.1)                                                                                                                                   |
