@@ -59,9 +59,9 @@ api/
   auth/              # login, callback, logout (Discord OAuth)
   _lib/
     checkSite.ts     # vérification HTTP d'un site (pur hors fetch, testé)
-    github.ts        # client GraphQL/REST GitHub (seul fichier qui lit GITHUB_TOKEN) : fetchRepos (public,
-                     # sans dépôt privé), fetchOwnerRepos (privés gardés), fetchDependabotAlerts, parseOwnerRepos ;
-                     # ownerToken() choisit seul le jeton des appels privés
+    github.ts        # client GraphQL/REST GitHub (seul fichier qui lit les jetons) : fetchRepos (public,
+                     # sans dépôt privé, GITHUB_TOKEN), fetchOwnerRepos (privés gardés), fetchDependabotAlerts,
+                     # parseOwnerRepos ; ownerToken() : OWNER_GITHUB_TOKEN, jamais GITHUB_TOKEN, appels privés
     session.ts       # cookie signé HMAC (SESSION_SECRET)
 src/
   config/            # sites.ts, repos.ts, links.ts ; types.ts et validate.ts (testés par config.test.ts)
@@ -109,7 +109,7 @@ vercel.json          # réécriture SPA, CSP et en-têtes, cache /assets/ (véri
 
 ## 9. Zones sensibles (avis humain)
 
-- Secrets (`GITHUB_TOKEN`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET`, `OWNER_DISCORD_ID`, `OWNER_REPOS`) : variables Vercel, saisies par le propriétaire.
+- Secrets (`GITHUB_TOKEN` public, `OWNER_GITHUB_TOKEN` privé, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET`, `OWNER_DISCORD_ID`, `OWNER_REPOS`) : variables Vercel, saisies par le propriétaire.
 - Bascule du domaine eadroma.dev (aujourd'hui en 307 vers portfolio.eadroma.dev) : au déploiement, par le propriétaire ou l'Orchestrateur.
 - Passage du dépôt en public : après relecture Sécurité de l'historique, décision du propriétaire.
 

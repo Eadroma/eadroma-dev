@@ -26,7 +26,10 @@ export class GithubError extends Error {
 
 export interface GithubOptions {
   fetch?: typeof fetch;
-  /** Defaults to GITHUB_TOKEN (public calls) or ownerToken() (private calls); read nowhere else. */
+  /**
+   * Defaults to GITHUB_TOKEN (public calls) or ownerToken(), that is OWNER_GITHUB_TOKEN (private
+   * calls); both are read nowhere else.
+   */
   token?: string;
   timeoutMs?: number;
 }
@@ -126,11 +129,17 @@ const headers = (token: string) => ({
 });
 
 /**
- * The token of every private call (fetchOwnerRepos, fetchDependabotAlerts), chosen here only.
- * Today the same GITHUB_TOKEN as the public calls; a separate owner token would change this
- * function and the docs, nothing else.
+ * The token of every private call (fetchOwnerRepos, fetchDependabotAlerts), chosen here only:
+ * OWNER_GITHUB_TOKEN, never GITHUB_TOKEN. The public token only sees the public repositories, so a
+ * bug in the cached /api/status or a leak of that token leaves the private ones out of reach.
+ * Missing or empty, the private calls fail as with no token at all (`unavailable`), GitHub untouched.
  */
-export const ownerToken = (): string | undefined => process.env.GITHUB_TOKEN;
+export function ownerToken(): string | undefined {
+  const token = process.env.OWNER_GITHUB_TOKEN;
+  if (token) return token;
+  console.warn('github: OWNER_GITHUB_TOKEN is not set');
+  return undefined;
+}
 
 async function queryRepos(
   repos: RepoConfig[],
