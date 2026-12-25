@@ -3,6 +3,7 @@ import {
   cookie,
   LOGIN_FAILED,
   ownerId,
+  sessionSecret,
   redirect,
   STATE_COOKIE,
   STATE_SECONDS,
@@ -11,12 +12,7 @@ import {
 // Starts the owner sign-in: Discord's code grant, so the access token only ever exists on the server.
 export function GET(request: Request): Response {
   const clientId = process.env.DISCORD_CLIENT_ID;
-  if (
-    !clientId ||
-    !process.env.DISCORD_CLIENT_SECRET ||
-    !process.env.SESSION_SECRET ||
-    !ownerId()
-  ) {
+  if (!clientId || !process.env.DISCORD_CLIENT_SECRET || !sessionSecret() || !ownerId()) {
     console.error('auth/login: sign-in is not configured');
     return redirect(LOGIN_FAILED);
   }
@@ -33,6 +29,6 @@ export function GET(request: Request): Response {
     prompt: 'none',
   });
   return redirect(`https://discord.com/oauth2/authorize?${params.toString()}`, [
-    cookie(STATE_COOKIE, state, STATE_SECONDS),
+    cookie(STATE_COOKIE, state, STATE_SECONDS, 'Lax'),
   ]);
 }

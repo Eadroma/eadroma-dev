@@ -7,7 +7,7 @@ export function POST(request: Request): Response {
     status: 204,
     headers: {
       'Cache-Control': 'private, no-store',
-      'Set-Cookie': cookie(SESSION_COOKIE, '', 0),
+      'Set-Cookie': cookie(SESSION_COOKIE, '', 0, 'Strict'),
     },
   });
 }

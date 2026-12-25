@@ -3,7 +3,7 @@ import { GET } from './me.js';
 import { SESSION_COOKIE, signSession } from './_lib/session.js';
 
 // Fake ids and secrets only: this repository becomes public.
-const SECRET = 'session-secret';
+const SECRET = 'session-secret-for-tests-only-32+';
 const OWNER = '100000000000000001';
 
 const me = (cookie?: string) =>

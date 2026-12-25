@@ -7,6 +7,7 @@ import {
   redirect,
   SESSION_COOKIE,
   SESSION_SECONDS,
+  sessionSecret,
   signSession,
   STATE_COOKIE,
 } from '../_lib/session.js';
@@ -35,7 +36,7 @@ export const avatarUrl = (id: string, hash: string | null | undefined) =>
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   // The state is single use: cleared on every answer, success or not.
-  const clearState = cookie(STATE_COOKIE, '', 0);
+  const clearState = cookie(STATE_COOKIE, '', 0, 'Lax');
   const fail = (reason: string) => {
     // The reason only, never a code, token or Discord's raw message.
     console.warn(`auth/callback: ${reason}`);
@@ -47,7 +48,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!code || !state || url.searchParams.get('state') !== state) return fail('bad state or code');
 
   const { DISCORD_CLIENT_ID: clientId, DISCORD_CLIENT_SECRET: clientSecret } = process.env;
-  const secret = process.env.SESSION_SECRET;
+  const secret = sessionSecret();
   const owner = ownerId();
   if (!clientId || !clientSecret || !secret || !owner) return fail('not configured');
 
@@ -88,7 +89,7 @@ export async function GET(request: Request): Promise<Response> {
       },
       secret,
     );
-    return redirect('/', [clearState, cookie(SESSION_COOKIE, session, SESSION_SECONDS)]);
+    return redirect('/', [clearState, cookie(SESSION_COOKIE, session, SESSION_SECONDS, 'Strict')]);
   } catch {
     return fail('network error');
   }

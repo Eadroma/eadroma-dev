@@ -4,6 +4,7 @@ import { SESSION_COOKIE, STATE_COOKIE, verifySession } from '../_lib/session.js'
 
 // Fake ids and secrets only: this repository becomes public.
 const OWNER = '100000000000000001';
+const SECRET = 'session-secret-for-tests-only-32+';
 const HASH = '0123456789abcdef0123456789abcdef';
 
 const callback = (query: string, state = 'expected-state') =>
@@ -22,7 +23,7 @@ describe('GET /api/auth/callback', () => {
   beforeEach(() => {
     vi.stubEnv('DISCORD_CLIENT_ID', 'client-id');
     vi.stubEnv('DISCORD_CLIENT_SECRET', 'client-secret');
-    vi.stubEnv('SESSION_SECRET', 'session-secret');
+    vi.stubEnv('SESSION_SECRET', SECRET);
     vi.stubEnv('OWNER_DISCORD_ID', OWNER);
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
@@ -39,16 +40,16 @@ describe('GET /api/auth/callback', () => {
       .mockResolvedValueOnce(Response.json({ access_token: 'token' }))
       .mockResolvedValueOnce(Response.json(user));
 
-  it('gives the owner a signed HttpOnly, Secure, Lax session cookie with an expiry', async () => {
+  it('gives the owner a signed HttpOnly, Secure, Strict session cookie with an expiry', async () => {
     discordReturns({ id: OWNER, username: 'owner', global_name: 'Owner', avatar: HASH });
     const res = await callback('code=abc&state=expected-state');
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe('/');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     const session = setCookie(res, SESSION_COOKIE);
-    expect(session).toMatch(/; Path=\/; Max-Age=28800; HttpOnly; Secure; SameSite=Lax$/);
+    expect(session).toMatch(/; Path=\/; Max-Age=28800; HttpOnly; Secure; SameSite=Strict$/);
     const token = session?.split(';')[0]?.slice(SESSION_COOKIE.length + 1) ?? '';
-    expect(await verifySession(token, 'session-secret')).toMatchObject({
+    expect(await verifySession(token, SECRET)).toMatchObject({
       sub: OWNER,
       name: 'Owner',
       avatar: `https://cdn.discordapp.com/avatars/${OWNER}/${HASH}.png?size=64`,
@@ -94,10 +95,21 @@ describe('GET /api/auth/callback', () => {
     );
   });
 
-  it('fails closed when the owner id is not configured', async () => {
-    vi.stubEnv('OWNER_DISCORD_ID', '');
-    const res = await callback('code=abc&state=expected-state');
-    expect(res.headers.get('location')).toBe('/?login=failed');
+  it('fails closed when the owner id is missing or the secret is too short', async () => {
+    for (const [name, value] of [
+      ['OWNER_DISCORD_ID', ''],
+      ['SESSION_SECRET', 'x'.repeat(31)],
+    ] as const) {
+      vi.stubEnv(name, value);
+      const res = await callback('code=abc&state=expected-state');
+      expect(res.headers.get('location')).toBe('/?login=failed');
+      expect(setCookie(res, SESSION_COOKIE)).toBeUndefined();
+      vi.unstubAllEnvs();
+      vi.stubEnv('DISCORD_CLIENT_ID', 'client-id');
+      vi.stubEnv('DISCORD_CLIENT_SECRET', 'client-secret');
+      vi.stubEnv('SESSION_SECRET', SECRET);
+      vi.stubEnv('OWNER_DISCORD_ID', OWNER);
+    }
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

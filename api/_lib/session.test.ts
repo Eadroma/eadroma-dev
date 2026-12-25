@@ -9,7 +9,7 @@ import {
 } from './session.js';
 
 // Fake ids and secrets only: this repository becomes public.
-const SECRET = 'test-secret-with-enough-entropy';
+const SECRET = 'test-secret-with-enough-entropy-32+';
 const OWNER = '100000000000000001';
 const inOneHour = () => Math.floor(Date.now() / 1000) + 3600;
 const owner = (exp = inOneHour()): Session => ({ sub: OWNER, name: 'Owner', avatar: null, exp });
@@ -72,6 +72,19 @@ describe('session cookie', () => {
     vi.stubEnv('OWNER_DISCORD_ID', OWNER);
     vi.stubEnv('SESSION_SECRET', '');
     expect(((await requireOwner(withCookie(token))) as Response).status).toBe(500);
+  });
+
+  it('treats a secret shorter than 32 characters as missing, even with a matching cookie', async () => {
+    const short = 'x'.repeat(31);
+    vi.stubEnv('SESSION_SECRET', short);
+    const token = await signSession(owner(), short);
+    const res = (await requireOwner(withCookie(token))) as Response;
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'notConfigured' });
+    vi.stubEnv('SESSION_SECRET', 'x'.repeat(32));
+    expect(
+      await requireOwner(withCookie(await signSession(owner(), 'x'.repeat(32)))),
+    ).toMatchObject({ sub: OWNER });
   });
 
   it('tells same-origin requests from cross-site ones', () => {

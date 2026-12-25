@@ -8,7 +8,7 @@ describe('GET /api/auth/login', () => {
   beforeEach(() => {
     vi.stubEnv('DISCORD_CLIENT_ID', 'client-id');
     vi.stubEnv('DISCORD_CLIENT_SECRET', 'client-secret');
-    vi.stubEnv('SESSION_SECRET', 'session-secret');
+    vi.stubEnv('SESSION_SECRET', 'session-secret-for-tests-only-32+');
     vi.stubEnv('OWNER_DISCORD_ID', '100000000000000001');
   });
   afterEach(() => {
@@ -35,17 +35,21 @@ describe('GET /api/auth/login', () => {
 
   it('fails closed, without a state, when a variable is missing', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    for (const name of [
-      'DISCORD_CLIENT_ID',
-      'DISCORD_CLIENT_SECRET',
-      'SESSION_SECRET',
-      'OWNER_DISCORD_ID',
-    ]) {
-      vi.stubEnv(name, '');
+    const bad: [string, string][] = [
+      ['DISCORD_CLIENT_ID', ''],
+      ['DISCORD_CLIENT_SECRET', ''],
+      ['SESSION_SECRET', ''],
+      ['SESSION_SECRET', 'x'.repeat(31)],
+      ['OWNER_DISCORD_ID', ''],
+    ];
+    for (const [name, value] of bad) {
+      const before = process.env[name] ?? '';
+      vi.stubEnv(name, value);
       const res = login();
       expect(res.headers.get('location')).toBe('/?login=failed');
       expect(res.headers.getSetCookie()).toEqual([]);
-      vi.stubEnv(name, 'set');
+      vi.stubEnv(name, before);
     }
+    expect(login().headers.getSetCookie()).toHaveLength(1);
   });
 });

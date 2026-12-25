@@ -95,9 +95,12 @@ export function readCookie(request: Request, name: string): string | null {
   return null;
 }
 
-/** Lax: the callback is a top-level navigation coming from discord.com. */
-export const cookie = (name: string, value: string, maxAge: number) =>
-  `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+/**
+ * The session is Strict, as in the portfolio: never sent on a request started by another site.
+ * The state is Lax: the callback is a top-level navigation coming from discord.com and needs it.
+ */
+export const cookie = (name: string, value: string, maxAge: number, sameSite: 'Strict' | 'Lax') =>
+  `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=${sameSite}`;
 
 /** Every auth response is per user: never stored by the CDN or the browser. */
 export const json = (body: unknown, status = 200) =>
@@ -115,6 +118,15 @@ export function redirect(location: string, cookies: string[] = []) {
  */
 export const callbackUrl = (request: Request) => new URL('/api/auth/callback', request.url).href;
 
+/** Shorter secrets are guessable offline from one cookie: treated as missing. */
+export const MIN_SECRET_LENGTH = 32;
+
+/** The configured session secret, or null when it is missing or too short. */
+export const sessionSecret = () => {
+  const secret = process.env.SESSION_SECRET;
+  return secret && secret.length >= MIN_SECRET_LENGTH ? secret : null;
+};
+
 /** The configured owner id, or null when sign-in is disabled. Server-only, never VITE_. */
 export const ownerId = () => process.env.OWNER_DISCORD_ID?.trim() || null;
 
@@ -123,7 +135,7 @@ export const ownerId = () => process.env.OWNER_DISCORD_ID?.trim() || null;
  * Returns the session, or the Response to send back.
  */
 export async function requireOwner(request: Request): Promise<Session | Response> {
-  const secret = process.env.SESSION_SECRET;
+  const secret = sessionSecret();
   const owner = ownerId();
   if (!secret || !owner) return json({ error: 'notConfigured' }, 500);
 
@@ -135,7 +147,7 @@ export async function requireOwner(request: Request): Promise<Session | Response
 }
 
 /**
- * Blocks cross-site writes. The Lax cookie already stays home on cross-site POSTs;
+ * Blocks cross-site writes. The Strict cookie already stays home on cross-site requests;
  * this is the second lock, in case a browser ignores SameSite.
  */
 export const sameOrigin = (request: Request) =>
