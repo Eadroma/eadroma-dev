@@ -19,6 +19,13 @@ void i18n
     fallbackLng: 'en',
     supportedLngs: ['en', 'fr'],
     nonExplicitSupportedLngs: true,
+    // The visitor's choice, then the browser languages. Not htmlTag (the default's last step):
+    // index.html says lang="fr", which would beat the English fallback for, say, a de-DE browser.
+    detection: {
+      order: ['localStorage', 'navigator'],
+      lookupLocalStorage: 'i18nextLng',
+      caches: ['localStorage'],
+    },
     interpolation: {
       escapeValue: false, // React already escapes values
     },

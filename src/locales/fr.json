@@ -79,5 +79,10 @@
     "signOutFailed": "La déconnexion a échoué. Réessaie.",
     "loginFailed": "La connexion n’a pas abouti.",
     "dismiss": "Fermer"
+  },
+  "locale": {
+    "en": "anglais",
+    "fr": "français",
+    "switch": "Langue : {{current}}. Passer en {{next}} ({{code}})."
   }
 }

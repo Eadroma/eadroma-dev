@@ -48,7 +48,11 @@ async function render(lng: 'fr' | 'en') {
 
 const byText = (text: string) =>
   [...container.querySelectorAll('a, button')].find((el) => el.textContent === text);
-const themeButton = () => container.querySelector<HTMLButtonElement>('header button');
+// The language switch comes first, then the theme toggle.
+const headerButton = (index: number): HTMLButtonElement | undefined =>
+  container.querySelectorAll<HTMLButtonElement>('header button')[index];
+const localeButton = () => headerButton(0);
+const themeButton = () => headerButton(1);
 
 describe('Header', () => {
   it('renders in French', async () => {
@@ -97,16 +101,17 @@ describe('Header', () => {
     expect(window.localStorage.getItem('eadroma-theme')).toBeNull();
   });
 
-  it('ends with the theme toggle, then « Connexion »', async () => {
+  it('ends with the language, the theme toggle, then « Connexion »', async () => {
     await render('fr');
     await act(async () => {
       await Promise.resolve();
     });
     const header = container.querySelector('header > div');
-    expect(header?.querySelectorAll('button')).toHaveLength(1);
+    expect(header?.querySelectorAll('button')).toHaveLength(2);
     const signIn = header?.lastElementChild?.querySelector('a');
     expect(signIn?.textContent).toBe('Connexion');
     expect(signIn?.getAttribute('href')).toBe('/api/auth/login');
     expect(header?.lastElementChild?.previousElementSibling).toBe(themeButton());
+    expect(themeButton()?.previousElementSibling).toBe(localeButton());
   });
 });
