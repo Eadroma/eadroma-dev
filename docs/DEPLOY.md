@@ -21,6 +21,8 @@ Durée : environ 45 minutes. Il faut un accès au compte Vercel `eadromas-projec
 2. Réglages détectés à garder : **Framework Preset** Vite, **Build Command** `npm run build`, **Output Directory** `dist`. La version de Node vient de `package.json` (`engines`, 22.x) : ne la force pas ailleurs.
 3. Ne lance pas encore le déploiement de production si l'écran le propose. Va d'abord saisir les variables (étape 2). Un déploiement sans variables fonctionne quand même : la connexion est désactivée et les dépôts s'affichent sans état.
 4. **Settings**, **Deployment Protection** : garde **Vercel Authentication** sur les previews (réglage par défaut). La preview n'est alors visible que par toi.
+5. **Settings**, **Git** : garde **Git Fork Protection** activée. N'autorise jamais le déploiement d'une PR externe sans avoir lu son code : une preview tourne avec les variables de l'environnement Preview.
+6. Option plus stricte : ne donne à l'environnement **Preview** ni `OWNER_REPOS` ni le jeton privé (`OWNER_GITHUB_TOKEN`, cas B), et teste la vue privée seulement en production (étape 7).
 
 ---
 
@@ -51,14 +53,18 @@ Avis DevOps, pour éclairer le choix sans le trancher : B sépare mieux la parti
 5. **Repository access** : **Only select repositories**. Coche les dépôts publics affichés (`src/config/repos.ts`) **et** chaque dépôt de `OWNER_REPOS`, privés compris.
 6. **Permissions**, **Repository permissions**, toutes en **Read-only**, aucune en écriture :
 
-   | Permission        | Pourquoi                             |
-   | ----------------- | ------------------------------------ |
-   | Metadata          | obligatoire, ajoutée d'office        |
-   | Contents          | branche par défaut et dernier commit |
-   | Pull requests     | nombre de PR ouvertes                |
-   | Checks            | état de la CI (`statusCheckRollup`)  |
-   | Commit statuses   | état de la CI (statuts classiques)   |
-   | Dependabot alerts | alertes ouvertes, vue privée         |
+   | Permission        | Pourquoi                                                                        |
+   | ----------------- | ------------------------------------------------------------------------------- |
+   | Metadata          | obligatoire, ajoutée d'office                                                   |
+   | Contents          | branche par défaut et dernier commit, à n'ajouter que si besoin (voir plus bas) |
+   | Pull requests     | nombre de PR ouvertes                                                           |
+   | Checks            | état de la CI (`statusCheckRollup`)                                             |
+   | Commit statuses   | état de la CI (statuts classiques)                                              |
+   | Dependabot alerts | alertes ouvertes, vue privée                                                    |
+
+   Deux points à vérifier à la création du jeton :
+   - Essaie d'abord **sans Contents** : **Metadata** suffit peut-être pour lire la branche par défaut (`defaultBranchRef`) et la date du dernier commit (`committedDate`). N'ajoute **Contents** que si les états des dépôts restent vides.
+   - La permission **Checks** n'existe peut-être pas pour les jetons fine-grained. Dans ce cas, **Commit statuses** suffit.
 
 7. **Generate token**, copie-le dans ton gestionnaire de mots de passe. C'est `GITHUB_TOKEN`.
 
@@ -166,9 +172,9 @@ Si ce n'est pas déjà fait à l'étape 3 : `https://eadroma.dev/api/auth/callba
 
 ---
 
-## 6. Vérifier avec `curl -I`
+## 6. Vérifier avec `curl`
 
-Depuis n'importe quel terminal. Les en-têtes attendus viennent de `vercel.json` et du code des fonctions.
+Depuis n'importe quel terminal. Les en-têtes attendus viennent de `vercel.json` et du code des fonctions. Les routes `api/` ne répondent qu'à `GET` : pour elles, `curl -s -o /dev/null -D -` fait un vrai `GET` et n'affiche que les en-têtes, là où `curl -I` enverrait un `HEAD`. Les pages statiques gardent `curl -sI`.
 
 ```sh
 curl -sI https://eadroma.dev/ | grep -iE '^(HTTP|content-security-policy|x-content-type-options|referrer-policy|permissions-policy|strict-transport-security)'
@@ -177,17 +183,17 @@ curl -sI https://eadroma.dev/ | grep -iE '^(HTTP|content-security-policy|x-conte
 Attendu : `HTTP/2 200`, une CSP qui commence par `default-src 'self'`, `x-content-type-options: nosniff`, `referrer-policy: strict-origin-when-cross-origin`, `permissions-policy: camera=(), microphone=(), geolocation=()`, et `strict-transport-security` (ajouté par Vercel).
 
 ```sh
-curl -sI https://eadroma.dev/api/status | grep -iE '^(HTTP|cache-control|x-vercel-cache)'
+curl -s -o /dev/null -D - https://eadroma.dev/api/status | grep -iE '^(HTTP|cache-control|x-vercel-cache)'
 ```
 
-Attendu : `HTTP/2 200` et `cache-control: public, s-maxage=300, stale-while-revalidate=600`. Vercel peut réécrire l'en-tête qu'il renvoie au navigateur : si `s-maxage` n'apparaît pas, refais la requête. Un second appel doit montrer `x-vercel-cache: HIT`, ce qui prouve que le cache CDN fonctionne.
+Attendu : `HTTP/2 200`, puis `x-vercel-cache: MISS` (ou `STALE`) au premier appel et `x-vercel-cache: HIT` à l'appel suivant, dans les 5 minutes : c'est ce qui prouve que le cache CDN fonctionne. Le code envoie `Cache-Control: public, s-maxage=300, stale-while-revalidate=600`, mais le `cache-control` vu par le client peut différer : Vercel peut retirer `s-maxage` et `stale-while-revalidate`, qui ne servent qu'à son CDN. Ne t'appuie donc pas sur cet en-tête ici.
 
 ```sh
-curl -sI https://eadroma.dev/api/owner | grep -iE '^(HTTP|cache-control)'
-curl -sI https://eadroma.dev/api/me    | grep -iE '^(HTTP|cache-control)'
+curl -s -o /dev/null -D - https://eadroma.dev/api/owner | grep -iE '^(HTTP|cache-control)'
+curl -s -o /dev/null -D - https://eadroma.dev/api/me    | grep -iE '^(HTTP|cache-control)'
 ```
 
-Attendu, sans cookie : `HTTP/2 401` et `cache-control: private, no-store` pour les deux. Si la connexion n'est pas configurée (une variable Discord manque, ou `SESSION_SECRET` trop court), c'est `HTTP/2 500` (`notConfigured`), toujours en `private, no-store`. **Jamais** `public` ni `x-vercel-cache: HIT` : sinon, des données privées pourraient être servies à tout le monde.
+Attendu, sans cookie : `HTTP/2 401` et `cache-control: private, no-store` pour les deux. Si `OWNER_DISCORD_ID` manque ou si `SESSION_SECRET` fait moins de 32 caractères, c'est `HTTP/2 500` (`notConfigured`), toujours en `private, no-store`. Un `DISCORD_CLIENT_ID` ou `DISCORD_CLIENT_SECRET` manquant ne change pas cette réponse (401) : il se voit à la connexion, voir le tableau **Dépannage**. **Jamais** `public` ni `x-vercel-cache: HIT` : sinon, des données privées pourraient être servies à tout le monde.
 
 ```sh
 curl -sI https://eadroma.dev/assets/inexistant.js | grep -iE '^HTTP'
