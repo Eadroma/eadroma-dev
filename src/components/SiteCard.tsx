@@ -75,7 +75,9 @@ const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false }) => {
       {loading ? (
         <div aria-hidden="true" className="flex h-[21px] items-center gap-2">
           <span className="size-2.5 rounded-full bg-secondary" />
-          <span className="h-3.5 w-32 animate-pulse rounded bg-secondary" />
+          <span
+            className={`h-3.5 animate-pulse rounded bg-secondary ${soon ? 'w-32 max-sm:w-10' : 'w-32'}`}
+          />
         </div>
       ) : (
         <p className="flex shrink-0 flex-wrap items-center gap-x-2 text-sm font-semibold">

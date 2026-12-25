@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { nextPreference } from '@/lib/theme';
+import { applyThemeColor, nextPreference } from '@/lib/theme';
 import { useTheme } from './theme-context';
 
 const icons = { system: Monitor, light: Sun, dark: Moon };
@@ -16,7 +16,10 @@ const ThemeToggle: React.FC = () => {
   return (
     <button
       type="button"
-      onClick={() => setPreference(next)}
+      onClick={() => {
+        setPreference(next);
+        applyThemeColor(next);
+      }}
       aria-label={t('theme.toggle', {
         current: t(`theme.${preference}`),
         next: t(`theme.${next}`),

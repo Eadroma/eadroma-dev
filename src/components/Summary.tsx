@@ -1,6 +1,5 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TriangleAlert } from 'lucide-react';
 import type { Summary as SummaryData } from '@/lib/summary';
 import { formatExact, formatRelative } from '@/lib/relativeTime';
 
@@ -23,21 +22,44 @@ const dots: Record<SummaryData['tone'], string> = {
 const CheckedAt: React.FC<{ iso: string; now: Date }> = ({ iso, now }) => {
   const { t, i18n } = useTranslation();
   const tooltipId = useId();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const lng = i18n.resolvedLanguage ?? 'en';
   const date = new Date(iso);
+  const open = (hovered || focused) && !dismissed;
 
+  // WCAG 1.4.13: Escape hides the tooltip however it opened, hover alone included.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDismissed(true);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  // Hovering the tooltip itself keeps it open (1.4.13 hoverable): the handlers sit on the wrapper.
   return (
-    <span className="group relative inline-flex">
-      {/* A button so the keyboard can reach the exact time; Escape hides it (WCAG 1.4.13). */}
+    <span
+      className="relative inline-flex"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => {
+        setHovered(false);
+        if (!focused) setDismissed(false);
+      }}
+    >
+      {/* A button so the keyboard can reach the exact time. */}
       <button
         type="button"
         aria-describedby={tooltipId}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') setDismissed(true);
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          setDismissed(false);
         }}
-        onBlur={() => setDismissed(false)}
-        onMouseLeave={() => setDismissed(false)}
         className="inline-flex min-h-11 cursor-default items-center rounded-md underline decoration-dotted underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {t('home.summary.checked')}&nbsp;
@@ -47,7 +69,7 @@ const CheckedAt: React.FC<{ iso: string; now: Date }> = ({ iso, now }) => {
         id={tooltipId}
         role="tooltip"
         className={`absolute bottom-full left-0 z-10 mb-1 w-max max-w-64 rounded-md bg-foreground px-2.5 py-1.5 text-sm text-background shadow-lg ${
-          dismissed ? 'hidden' : 'hidden group-focus-within:block group-hover:block'
+          open ? 'block' : 'hidden'
         }`}
       >
         {formatExact(date, lng)}
@@ -101,22 +123,14 @@ const Summary: React.FC<SummaryProps> = ({ summary, checkedAt, stale, now }) => 
       </p>
       <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
         <CheckedAt iso={checkedAt} now={now} />
-        {stale ? (
-          // api/status sets stale when GitHub did not answer: the sites are fresh, the
-          // repositories unknown, so no CI count either.
-          <span className="flex basis-full items-center gap-1.5 pb-3 font-semibold text-idle-text">
-            <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
-            {t('home.summary.stale')}
-          </span>
-        ) : (
-          summary.ciFailures > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="font-semibold text-destructive-text">
-                {t('home.summary.ci', { count: summary.ciFailures })}
-              </span>
-            </>
-          )
+        {/* stale: GitHub did not answer, so the CI count is unknown; the table says so. */}
+        {!stale && summary.ciFailures > 0 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="font-semibold text-destructive-text">
+              {t('home.summary.ci', { count: summary.ciFailures })}
+            </span>
+          </>
         )}
       </p>
     </div>

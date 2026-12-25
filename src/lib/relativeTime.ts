@@ -21,9 +21,14 @@ export function formatRelative(date: Date, now: Date, lng: string): string {
   return long.format(-Math.floor(days / 365), 'year');
 }
 
-/** The exact date and time, for a tooltip: "24 décembre 2026 à 15:36". */
+/** The exact date and time, for a tooltip: "24 décembre 2026 à 09:05"; French hours on two digits. */
 export function formatExact(date: Date, lng: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat(lng, { dateStyle: 'long', timeStyle: 'short', timeZone }).format(
-    date,
-  );
+  return new Intl.DateTimeFormat(lng, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: lng.startsWith('fr') ? '2-digit' : 'numeric',
+    minute: '2-digit',
+    timeZone,
+  }).format(date);
 }

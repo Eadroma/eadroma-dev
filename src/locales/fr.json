@@ -25,7 +25,6 @@
       "checked": "Vérifié",
       "ci_one": "CI rouge sur {{count}} dépôt",
       "ci_other": "CI rouge sur {{count}} dépôts",
-      "stale": "Dépôts : GitHub n’a pas répondu, mise à jour en échec",
       "loading": "Vérification des sites…"
     },
     "sites": {
@@ -49,6 +48,7 @@
       "site": "Site",
       "language": "Langage : {{name}}",
       "noSite": "Aucun site",
+      "notAvailable": "Non disponible",
       "openPrs_zero": "Aucune PR",
       "openPrs_one": "{{count}} PR ouverte",
       "openPrs_other": "{{count}} PR ouvertes",
@@ -58,7 +58,7 @@
         "pending": "CI En cours",
         "none": "Aucune CI"
       },
-      "unavailable": "État des dépôts indisponible : GitHub n’a pas répondu, mise à jour en échec."
+      "unavailable": "État des dépôts indisponible : GitHub n’a pas répondu."
     },
     "error": {
       "message": "Impossible de charger l’état des sites et des dépôts.",

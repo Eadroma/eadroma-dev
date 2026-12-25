@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RotateCw, TriangleAlert } from 'lucide-react';
 import { RepoTable, SiteCard, Summary } from '@/components';
@@ -84,6 +84,22 @@ const Home: React.FC = () => {
 
   useEffect(refresh, [refresh]);
 
+  // Retry removes its own button: focus waits on the title, then lands on the new alert if the
+  // retry fails again, or stays on the title if it works (never on body).
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
+  const retried = useRef(false);
+  const retry = () => {
+    retried.current = true;
+    titleRef.current?.focus();
+    refresh();
+  };
+  useEffect(() => {
+    if (!retried.current || load.kind === 'loading') return;
+    retried.current = false;
+    if (load.kind === 'error') alertRef.current?.focus();
+  }, [load]);
+
   // "il y a 3 min" keeps counting while the page stays open.
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
@@ -99,15 +115,21 @@ const Home: React.FC = () => {
     <>
       <div className="mb-5 grid items-end gap-3.5 sm:mb-7 md:grid-cols-[1fr_360px] md:gap-6">
         <div>
-          <h1 className="mb-1.5 text-[26px] leading-tight font-bold sm:text-[34px]">
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="mb-1.5 text-[26px] leading-tight font-bold outline-none sm:text-[34px]"
+          >
             {t('home.title')}
           </h1>
           <p className="text-muted-foreground">{t('home.subtitle')}</p>
         </div>
         {load.kind === 'error' ? (
           <div
+            ref={alertRef}
             role="alert"
-            className="flex flex-col items-start gap-2 rounded-[10px] bg-card px-[18px] py-4"
+            tabIndex={-1}
+            className="flex flex-col items-start gap-2 rounded-[10px] bg-card px-[18px] py-4 outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <p className="flex items-center gap-2.5 font-semibold text-destructive-text">
               <TriangleAlert aria-hidden="true" className="size-5 shrink-0" />
@@ -115,7 +137,7 @@ const Home: React.FC = () => {
             </p>
             <button
               type="button"
-              onClick={refresh}
+              onClick={retry}
               className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <RotateCw aria-hidden="true" className="size-4" />
@@ -150,9 +172,12 @@ const Home: React.FC = () => {
         <section aria-labelledby="repos-title">
           <h2 id="repos-title" className={sectionTitle}>
             {t('home.repos.title')}
-            <span className="text-[13px] font-medium text-muted-foreground">
-              {repoConfig.length}
-            </span>
+            {/* Never "0": with no repository, the table shows its notice or nothing. */}
+            {repoConfig.length > 0 && (
+              <span className="text-[13px] font-medium text-muted-foreground">
+                {repoConfig.length}
+              </span>
+            )}
           </h2>
           <RepoTable
             repos={repoConfig}

@@ -25,7 +25,6 @@
       "checked": "Checked",
       "ci_one": "CI failing on {{count}} repository",
       "ci_other": "CI failing on {{count}} repositories",
-      "stale": "Repositories: GitHub did not answer, update failed",
       "loading": "Checking the sites…"
     },
     "sites": {
@@ -49,6 +48,7 @@
       "site": "Site",
       "language": "Language: {{name}}",
       "noSite": "No site",
+      "notAvailable": "Not available",
       "openPrs_zero": "No PRs",
       "openPrs_one": "{{count}} open PR",
       "openPrs_other": "{{count}} open PRs",
@@ -58,7 +58,7 @@
         "pending": "CI running",
         "none": "No CI"
       },
-      "unavailable": "Repository status unavailable: GitHub did not answer, update failed."
+      "unavailable": "Repository status unavailable: GitHub did not respond."
     },
     "error": {
       "message": "Could not load the state of the sites and repositories.",

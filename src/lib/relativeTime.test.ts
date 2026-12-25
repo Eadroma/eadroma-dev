@@ -27,6 +27,12 @@ describe('formatRelative', () => {
 });
 
 describe('exact dates', () => {
+  it('writes French hours on two digits', () => {
+    const date = new Date('2026-12-24T09:05:00Z');
+    expect(plain(formatExact(date, 'fr', 'UTC'))).toBe('24 décembre 2026 à 09:05');
+    expect(plain(formatExact(date, 'en', 'UTC'))).toBe('December 24, 2026 at 9:05 AM');
+  });
+
   it('formats the tooltip in both languages', () => {
     const date = new Date('2026-12-24T14:05:00Z');
     expect(plain(formatExact(date, 'fr', 'UTC'))).toBe('24 décembre 2026 à 14:05');

@@ -17,7 +17,13 @@
       try {
         theme = localStorage.getItem('eadroma-theme');
       } catch (e) {}
-      if (theme !== 'light' && theme !== 'dark') {
+      if (theme === 'light' || theme === 'dark') {
+        // A chosen theme colors both theme-color tags (applyThemeColor in src/lib/theme.ts).
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) {
+          metas[i].content = theme === 'dark' ? '#1e1f22' : '#f2f3f5';
+        }
+      } else {
         theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       }
       document.documentElement.classList.add(theme);

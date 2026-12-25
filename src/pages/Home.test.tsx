@@ -133,21 +133,50 @@ describe('Home', () => {
   });
 
   it('says when GitHub did not answer, with the sites still fresh', async () => {
-    // api/status: stale means GitHub failed, repos is then empty.
+    // api/status (#11): stale means GitHub did not answer, and repos is then empty.
     await render(vi.fn(() => json({ ...incident, stale: true, repos: [] })));
     expect(text()).toContain('Vérifié il y a 3 min');
-    expect(text()).toContain('Dépôts : GitHub n’a pas répondu, mise à jour en échec');
+    expect(container.querySelector('#repos-title + [role="status"]')?.textContent).toBe(
+      'État des dépôts indisponible : GitHub n’a pas répondu.',
+    );
     expect(text()).not.toContain('CI rouge');
-    expect(container.querySelector('table')).toBeNull();
-    expect(text()).toContain('État des dépôts indisponible');
     expect(cardName(cards()[0])).toBe('PokeMMO');
+    // The rows come from the config and stay, with a dash, never a skeleton.
+    const rows = [...container.querySelectorAll('tbody tr')];
+    expect(rows).toHaveLength(8);
+    expect(container.querySelector('.animate-pulse')).toBeNull();
+    expect(plain(rows[0])).toContain('—Non disponible');
+  });
+
+  it('says it in English too', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    await render(vi.fn(() => json({ ...incident, stale: true, repos: [] })));
+    expect(text()).toContain('Checked 3 min. ago');
+    expect(text()).toContain('Repository status unavailable: GitHub did not respond.');
+    expect(plain(container.querySelector('tbody tr'))).toContain('—Not available');
+  });
+
+  it('drops the notice once a later response is no longer stale', async () => {
+    await render(vi.fn(() => json({ ...incident, stale: true, repos: [] })));
+    expect(text()).toContain('État des dépôts indisponible');
+    // A later load (the page opened again): GitHub answers.
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await render(vi.fn(() => json(incident)));
+    expect(text()).not.toContain('État des dépôts indisponible');
+    expect(text()).toContain('CI rouge sur 2 dépôts');
   });
 
   it('shows a dash, not a skeleton, for a repository the API left out', async () => {
     await render(vi.fn(() => json({ ...incident, repos: incident.repos.slice(1) })));
     const first = container.querySelector('tbody tr');
     expect(first?.querySelector('.animate-pulse')).toBeNull();
-    expect(plain(first)).toContain('—');
+    expect(plain(first)).toContain('—Non disponible');
+    expect(text()).not.toContain('État des dépôts indisponible');
   });
 
   it('links a repository to its site unless the API says soon', async () => {
@@ -188,6 +217,22 @@ describe('Home', () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(cards()).toHaveLength(7);
+    // Success: focus stays on a stable point, the title, never on body.
+    expect(document.activeElement).toBe(container.querySelector('h1'));
+  });
+
+  it('puts focus on the new alert when a retry fails again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await render(vi.fn(() => json({ error: 'unavailable' }, 503)));
+    const retry = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Réessayer',
+    );
+    retry?.focus();
+    await act(async () => {
+      retry?.click();
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(container.querySelector('[role="alert"]'));
   });
 
   it('treats a body that is not a status as an error', async () => {
@@ -218,5 +263,37 @@ describe('Home', () => {
     expect(text()).toContain('2 sites are not answering: PokeMMO, Atelier · 1 slow site: Budget');
     expect(text()).toContain('CI failing on 2 repositories');
     expect(text()).toContain('Checked 3 min. ago');
+  });
+});
+
+describe('the exact time tooltip', () => {
+  const tooltip = () => container.querySelector<HTMLElement>('[role="tooltip"]');
+  const escape = () => {
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+  };
+
+  it('opens on hover and closes with Escape, focus elsewhere (WCAG 1.4.13)', async () => {
+    await render(vi.fn(() => json(incident)));
+    expect(tooltip()?.className).toContain('hidden');
+    act(() => {
+      tooltip()?.parentElement?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    });
+    expect(tooltip()?.className).toContain('block');
+    expect(document.activeElement).not.toBe(container.querySelector('time')?.parentElement);
+    escape();
+    expect(tooltip()?.className).toContain('hidden');
+  });
+
+  it('opens on keyboard focus and closes with Escape', async () => {
+    await render(vi.fn(() => json(incident)));
+    act(() => {
+      container.querySelector<HTMLButtonElement>('button[aria-describedby]')?.focus();
+    });
+    expect(tooltip()?.className).toContain('block');
+    expect(plain(tooltip())).toMatch(/^24 décembre 2026 à \d{2}:36$/);
+    escape();
+    expect(tooltip()?.className).toContain('hidden');
   });
 });
