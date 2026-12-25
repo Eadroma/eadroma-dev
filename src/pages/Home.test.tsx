@@ -1,0 +1,179 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '@/i18n';
+import fixture from '@/fixtures/status.json';
+import incident from '@/fixtures/status-incident.json';
+import Home from './Home';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let container: HTMLDivElement;
+let root: Root;
+
+const json = (body: unknown, status = 200) =>
+  Promise.resolve(
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
+  );
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-24T15:39:00Z'));
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => {
+    await i18n.changeLanguage('fr');
+  });
+});
+
+afterEach(() => {
+  act(() => {
+    root.unmount();
+  });
+  container.remove();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+async function render(fetchMock: ReturnType<typeof vi.fn>) {
+  vi.stubGlobal('fetch', fetchMock);
+  await act(async () => {
+    root.render(<Home />);
+    await Promise.resolve();
+  });
+}
+
+// Intl puts no-break spaces (U+00A0, U+202F) where these strings have plain ones.
+const plain = (el: Element | null | undefined) =>
+  (el?.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ');
+const text = () => plain(container);
+const cards = () => [...container.querySelectorAll('article')];
+const cardName = (card: Element) => card.querySelector('h3')?.textContent;
+
+describe('Home', () => {
+  it('puts the down sites first and says so in the summary', async () => {
+    await render(vi.fn(() => json(incident)));
+    expect(cards().map(cardName)).toEqual([
+      'PokeMMO',
+      'Atelier',
+      'Budget',
+      'Portfolio',
+      'Dashboard',
+      'AL',
+      'Agents',
+    ]);
+    expect(text()).toContain('2 sites ne répondent pas : PokeMMO, Atelier, 1 lent');
+    expect(text()).toContain('CI rouge sur 2 dépôts');
+    expect(text()).toContain('Vérifié il y a 3 min');
+    // The state is a word next to the dot, with the code and time.
+    expect(plain(cards()[0])).toContain('Hors ligne503 · 96 ms');
+    expect(plain(cards()[2])).toContain('Lent200 · 1,4 s');
+    const time = container.querySelector('time');
+    expect(time?.getAttribute('dateTime')).toBe(incident.checkedAt);
+  });
+
+  it('gives each live card one link with a name, and soon cards none', async () => {
+    await render(vi.fn(() => json(incident)));
+    const portfolio = cards().find((card) => cardName(card) === 'Portfolio');
+    const links = portfolio?.querySelectorAll('a');
+    expect(links).toHaveLength(1);
+    expect(links?.[0].getAttribute('href')).toBe('https://portfolio.eadroma.dev/');
+    expect(links?.[0].getAttribute('aria-label')).toBe('Ouvrir Portfolio');
+    const soon = cards().filter((card) => plain(card).includes('Bientôt'));
+    expect(soon.map(cardName)).toEqual(['Dashboard', 'AL', 'Agents']);
+    for (const card of soon) {
+      expect(card.querySelector('a')).toBeNull();
+      expect(card.className).toContain('border-dashed');
+    }
+  });
+
+  it('says all is well with the configured sites', async () => {
+    await render(vi.fn(() => json(fixture)));
+    expect(text()).toContain('1 site sur 1 répond');
+    expect(text()).toContain('CI rouge sur 1 dépôt');
+    expect(cardName(cards()[0])).toBe('Portfolio');
+  });
+
+  it('fills the repository table', async () => {
+    await render(vi.fn(() => json(incident)));
+    const rows = [...container.querySelectorAll('tbody tr')];
+    expect(rows).toHaveLength(8);
+    expect(rows[0].textContent).toContain('Discord-Portfolio');
+    expect(rows[0].textContent).toContain('CI Réussie');
+    expect(rows[0].textContent).toContain('2 PR ouvertes');
+    expect(plain(rows[0])).toContain('il y a 2 h');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('https://portfolio.eadroma.dev/');
+    expect(rows[1].textContent).toContain('CI Échouée');
+    expect(rows[1].textContent).toContain('1 PR ouverte');
+    expect(rows[2].textContent).toContain('Aucune PR');
+    expect(rows[5].textContent).toContain('Aucune CI');
+  });
+
+  it('paints a language dot only with a #rrggbb color from GitHub', async () => {
+    const repos = incident.repos.map((repo, i) =>
+      i === 0
+        ? { ...repo, language: { name: 'TypeScript', color: 'red;background:url(x)' } }
+        : repo,
+    );
+    await render(vi.fn(() => json({ ...incident, repos })));
+    const dots = [...container.querySelectorAll<HTMLElement>('tbody th [title]')];
+    expect(dots[0].getAttribute('style')).toBeNull();
+    expect(dots[0].className).toContain('bg-soon');
+    expect(dots[1].style.backgroundColor).not.toBe('');
+  });
+
+  it('says when the data is stale', async () => {
+    await render(vi.fn(() => json({ ...incident, stale: true })));
+    expect(text()).toMatch(/Données du 24 déc\. à \d{1,2}:36, mise à jour en échec/);
+    expect(text()).not.toContain('Vérifié');
+  });
+
+  it('shows the error with a retry button, and keeps the portfolio card', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fetchMock = vi.fn(() => json({ error: 'unavailable' }, 503));
+    await render(fetchMock);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      'Impossible de charger',
+    );
+    expect(cards().map(cardName)).toEqual(['Portfolio']);
+    expect(container.querySelector('table')).toBeNull();
+
+    fetchMock.mockImplementation(() => json(incident));
+    const retry = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Réessayer',
+    );
+    await act(async () => {
+      retry?.click();
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(cards()).toHaveLength(7);
+  });
+
+  it('treats a body that is not a status as an error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await render(vi.fn(() => json({ checkedAt: 'never', sites: 'x' })));
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('keeps the cards and rows in place while loading', async () => {
+    await render(vi.fn(() => new Promise<Response>(() => undefined)));
+    expect(container.querySelector('section[aria-busy="true"]')).not.toBeNull();
+    expect(cards()).toHaveLength(7);
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(8);
+    expect(text()).toContain('Vérification des sites…');
+    expect(container.querySelectorAll('article a')).toHaveLength(1);
+  });
+
+  it('renders in English', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    await render(vi.fn(() => json(incident)));
+    expect(text()).toContain('2 sites are not answering: PokeMMO, Atelier, 1 slow');
+    expect(text()).toContain('CI failing on 2 repositories');
+    expect(text()).toContain('Checked 3 min. ago');
+  });
+});

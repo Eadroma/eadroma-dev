@@ -11,7 +11,57 @@
   },
   "home": {
     "title": "Sites et projets",
-    "subtitle": "Chaque site en x.eadroma.dev, et l’état de ses dépôts."
+    "subtitle": "Chaque site en x.eadroma.dev, et l’état de ses dépôts.",
+    "summary": {
+      "answering_one": "{{count}} site sur {{total}} répond",
+      "answering_other": "{{count}} sites sur {{total}} répondent",
+      "down_one": "{{count}} site ne répond pas : {{names}}",
+      "down_other": "{{count}} sites ne répondent pas : {{names}}",
+      "slow_one": ", {{count}} lent",
+      "slow_other": ", {{count}} lents",
+      "none": "Aucun site vérifié",
+      "checked": "Vérifié",
+      "ci_one": "CI rouge sur {{count}} dépôt",
+      "ci_other": "CI rouge sur {{count}} dépôts",
+      "stale": "Données du {{date}} à {{time}}, mise à jour en échec",
+      "loading": "Vérification des sites…"
+    },
+    "sites": {
+      "title": "Sites",
+      "open": "Ouvrir",
+      "openLabel": "Ouvrir {{name}}",
+      "state": {
+        "up": "En ligne",
+        "slow": "Lent",
+        "down": "Hors ligne",
+        "soon": "Bientôt",
+        "unknown": "Non vérifié"
+      }
+    },
+    "repos": {
+      "title": "Dépôts publics",
+      "repo": "Dépôt",
+      "ci": "CI sur main",
+      "prs": "PR",
+      "lastCommit": "Dernier commit",
+      "site": "Site",
+      "language": "Langage : {{name}}",
+      "noSite": "Aucun site",
+      "openPrs_zero": "Aucune PR",
+      "openPrs_one": "{{count}} PR ouverte",
+      "openPrs_other": "{{count}} PR ouvertes",
+      "state": {
+        "success": "CI Réussie",
+        "failure": "CI Échouée",
+        "pending": "CI En cours",
+        "none": "Aucune CI"
+      }
+    },
+    "error": {
+      "message": "Impossible de charger l’état des sites et des dépôts.",
+      "retry": "Réessayer"
+    },
+    "loading": "Chargement"
   },
   "footer": {
     "label": "Liens",

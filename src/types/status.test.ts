@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '@/fixtures/status.json';
+import incident from '@/fixtures/status-incident.json';
 import { repos } from '@/config/repos';
 import { sites } from '@/config/sites';
 import { CI_STATES, SITE_STATES, type StatusResponse } from './status';
@@ -40,6 +41,20 @@ function contractErrors(data: unknown): string[] {
   }
   return errors;
 }
+
+// The incident fixture shows slow, down and unanswered sites for the home page tests and
+// screenshots. Only the portfolio is live in the config, so it cannot match the config like
+// status.json does: it only has to follow the contract.
+describe('src/fixtures/status-incident.json', () => {
+  it('follows the contract of src/types/status.ts', () => {
+    expect(contractErrors(incident)).toEqual([]);
+  });
+
+  it('has a slow site, a down site and a failed CI run', () => {
+    expect(incident.sites.map((s) => s.state)).toEqual(expect.arrayContaining(['slow', 'down']));
+    expect(incident.repos.map((r) => r.ci)).toContain('failure');
+  });
+});
 
 describe('src/fixtures/status.json', () => {
   it('follows the contract of src/types/status.ts', () => {
