@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { RepoConfig, SiteConfig } from '@/config/types';
+import { TriangleAlert } from 'lucide-react';
+import type { RepoConfig } from '@/config/types';
+import type { SiteView } from '@/lib/sortSites';
 import type { CiState, RepoStatus } from '@/types/status';
 import { formatExact, formatRelative } from '@/lib/relativeTime';
 
@@ -9,7 +11,10 @@ interface RepoTableProps {
   repos: RepoConfig[];
   /** Null while loading. */
   statuses: RepoStatus[] | null;
-  sites: SiteConfig[];
+  /** From sortSites: a site gets a link unless it is soon, as on its card. */
+  sites: SiteView[];
+  /** GitHub did not answer (api/status `stale`): the repositories are unknown. */
+  stale?: boolean;
   now: Date;
 }
 
@@ -23,16 +28,32 @@ const ciDots: Record<CiState, string> = {
 const dot = 'size-2.5 shrink-0 rounded-full';
 // language.color comes from GitHub: only a plain #rrggbb reaches `style`, else a neutral token.
 const HEX = /^#[0-9a-f]{6}$/i;
+const dash = (
+  <span aria-hidden="true" className="text-muted-foreground">
+    —
+  </span>
+);
 const skeleton = (
   <span aria-hidden="true" className="block h-3.5 w-24 animate-pulse rounded bg-secondary" />
 );
 // At 360 px, as in mockup A: name and CI on one line, the PRs below; commit and site hidden.
 const cell = 'h-12 px-4 py-0.5 max-sm:h-auto max-sm:p-0';
 
-const RepoTable: React.FC<RepoTableProps> = ({ repos, statuses, sites, now }) => {
+const RepoTable: React.FC<RepoTableProps> = ({ repos, statuses, sites, stale = false, now }) => {
   const { t, i18n } = useTranslation();
   const lng = i18n.resolvedLanguage ?? 'en';
   const byName = new Map(statuses?.map((status) => [status.fullName, status]));
+  // Loaded, but GitHub said nothing about this repository: a dash, not a skeleton forever.
+  const missing = statuses === null ? skeleton : dash;
+
+  if (stale && statuses?.length === 0) {
+    return (
+      <p className="flex min-h-11 items-center gap-2 rounded-[10px] bg-card px-4 py-3 font-semibold text-idle-text">
+        <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+        {t('home.repos.unavailable')}
+      </p>
+    );
+  }
 
   return (
     <div className="overflow-hidden rounded-[10px] bg-card">
@@ -60,7 +81,7 @@ const RepoTable: React.FC<RepoTableProps> = ({ repos, statuses, sites, now }) =>
           {repos.map((repo) => {
             const fullName = `${repo.owner}/${repo.name}`;
             const status = byName.get(fullName);
-            const site = sites.find((s) => s.id === (status?.siteId ?? repo.siteId));
+            const site = sites.find((s) => s.config.id === (status?.siteId ?? repo.siteId));
             const commitDate = status ? new Date(status.lastCommitAt) : null;
             return (
               <tr
@@ -101,13 +122,13 @@ const RepoTable: React.FC<RepoTableProps> = ({ repos, statuses, sites, now }) =>
                       {t(`home.repos.state.${status.ci}`)}
                     </span>
                   ) : (
-                    skeleton
+                    missing
                   )}
                 </td>
                 <td
                   className={`${cell} text-muted-foreground max-sm:col-span-2 max-sm:text-[13px]`}
                 >
-                  {status ? t('home.repos.openPrs', { count: status.openPrs }) : skeleton}
+                  {status ? t('home.repos.openPrs', { count: status.openPrs }) : missing}
                 </td>
                 <td className={`${cell} text-muted-foreground max-sm:hidden`}>
                   {commitDate ? (
@@ -115,21 +136,21 @@ const RepoTable: React.FC<RepoTableProps> = ({ repos, statuses, sites, now }) =>
                       {formatRelative(commitDate, now, lng)}
                     </time>
                   ) : (
-                    skeleton
+                    missing
                   )}
                 </td>
                 <td className={`${cell} max-sm:hidden`}>
                   {site ? (
-                    site.state === 'live' ? (
+                    site.state !== 'soon' ? (
                       <a
-                        href={`https://${site.host}/`}
+                        href={`https://${site.config.host}/`}
                         className="inline-flex min-h-11 items-center rounded-md font-mono text-[13px] text-link hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
-                        {site.host}
+                        {site.config.host}
                       </a>
                     ) : (
                       <span className="font-mono text-[13px] text-muted-foreground">
-                        {site.host}
+                        {site.config.host}
                       </span>
                     )
                   ) : (

@@ -27,17 +27,3 @@ export function formatExact(date: Date, lng: string, timeZone?: string): string 
     date,
   );
 }
-
-/** Day and time apart, for "Données du {{date}} à {{time}}": "24 déc." and "14:05". */
-export function formatDayAndTime(
-  date: Date,
-  lng: string,
-  timeZone?: string,
-): { date: string; time: string } {
-  return {
-    date: new Intl.DateTimeFormat(lng, { day: 'numeric', month: 'short', timeZone }).format(date),
-    time: new Intl.DateTimeFormat(lng, { hour: 'numeric', minute: '2-digit', timeZone }).format(
-      date,
-    ),
-  };
-}

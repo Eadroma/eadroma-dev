@@ -64,7 +64,7 @@ describe('Home', () => {
       'AL',
       'Agents',
     ]);
-    expect(text()).toContain('2 sites ne répondent pas : PokeMMO, Atelier, 1 lent');
+    expect(text()).toContain('2 sites ne répondent pas : PokeMMO, Atelier · 1 site lent : Budget');
     expect(text()).toContain('CI rouge sur 2 dépôts');
     expect(text()).toContain('Vérifié il y a 3 min');
     // The state is a word next to the dot, with the code and time.
@@ -124,10 +124,48 @@ describe('Home', () => {
     expect(dots[1].style.backgroundColor).not.toBe('');
   });
 
-  it('says when the data is stale', async () => {
-    await render(vi.fn(() => json({ ...incident, stale: true })));
-    expect(text()).toMatch(/Données du 24 déc\. à \d{1,2}:36, mise à jour en échec/);
-    expect(text()).not.toContain('Vérifié');
+  it('keeps a lone slow site in the count when nothing is down', async () => {
+    const sites = incident.sites.map((s) =>
+      s.state === 'down' ? { id: s.id, state: 'up', httpStatus: 200, ms: 90 } : s,
+    );
+    await render(vi.fn(() => json({ ...incident, sites })));
+    expect(text()).toContain('4 sites sur 4 répondent, 1 lent');
+  });
+
+  it('says when GitHub did not answer, with the sites still fresh', async () => {
+    // api/status: stale means GitHub failed, repos is then empty.
+    await render(vi.fn(() => json({ ...incident, stale: true, repos: [] })));
+    expect(text()).toContain('Vérifié il y a 3 min');
+    expect(text()).toContain('Dépôts : GitHub n’a pas répondu, mise à jour en échec');
+    expect(text()).not.toContain('CI rouge');
+    expect(container.querySelector('table')).toBeNull();
+    expect(text()).toContain('État des dépôts indisponible');
+    expect(cardName(cards()[0])).toBe('PokeMMO');
+  });
+
+  it('shows a dash, not a skeleton, for a repository the API left out', async () => {
+    await render(vi.fn(() => json({ ...incident, repos: incident.repos.slice(1) })));
+    const first = container.querySelector('tbody tr');
+    expect(first?.querySelector('.animate-pulse')).toBeNull();
+    expect(plain(first)).toContain('—');
+  });
+
+  it('links a repository to its site unless the API says soon', async () => {
+    await render(vi.fn(() => json(incident)));
+    const rows = [...container.querySelectorAll('tbody tr')];
+    // BudgetPlanner: soon in the config, slow for the API, so linked like its card.
+    expect(rows[2].querySelector('a')?.getAttribute('href')).toBe('https://budget.eadroma.dev/');
+    const soon = incident.sites.map((s) =>
+      s.id === 'budget' ? { id: 'budget', state: 'soon' } : s,
+    );
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await render(vi.fn(() => json({ ...incident, sites: soon })));
+    const budget = [...container.querySelectorAll('tbody tr')][2];
+    expect(budget.querySelector('a')).toBeNull();
+    expect(plain(budget)).toContain('budget.eadroma.dev');
   });
 
   it('shows the error with a retry button, and keeps the portfolio card', async () => {
@@ -165,6 +203,11 @@ describe('Home', () => {
     expect(container.querySelectorAll('tbody tr')).toHaveLength(8);
     expect(text()).toContain('Vérification des sites…');
     expect(container.querySelectorAll('article a')).toHaveLength(1);
+    // No "Bientôt" before the API says so: a gray block stands in every card.
+    expect(text()).not.toContain('Bientôt');
+    expect(container.querySelectorAll('article .animate-pulse')).toHaveLength(7);
+    // Before any data, the repository link follows the config: only the live portfolio.
+    expect(container.querySelectorAll('tbody a')).toHaveLength(1);
   });
 
   it('renders in English', async () => {
@@ -172,7 +215,7 @@ describe('Home', () => {
       await i18n.changeLanguage('en');
     });
     await render(vi.fn(() => json(incident)));
-    expect(text()).toContain('2 sites are not answering: PokeMMO, Atelier, 1 slow');
+    expect(text()).toContain('2 sites are not answering: PokeMMO, Atelier · 1 slow site: Budget');
     expect(text()).toContain('CI failing on 2 repositories');
     expect(text()).toContain('Checked 3 min. ago');
   });

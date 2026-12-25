@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDayAndTime, formatExact, formatRelative } from './relativeTime';
+import { formatExact, formatRelative } from './relativeTime';
 
 const now = new Date('2026-12-24T15:36:00Z');
 const ago = (ms: number) => new Date(now.getTime() - ms);
@@ -27,13 +27,9 @@ describe('formatRelative', () => {
 });
 
 describe('exact dates', () => {
-  it('formats the tooltip and the stale line in both languages', () => {
+  it('formats the tooltip in both languages', () => {
     const date = new Date('2026-12-24T14:05:00Z');
     expect(plain(formatExact(date, 'fr', 'UTC'))).toBe('24 décembre 2026 à 14:05');
     expect(plain(formatExact(date, 'en', 'UTC'))).toBe('December 24, 2026 at 2:05 PM');
-    const fr = formatDayAndTime(date, 'fr', 'UTC');
-    const en = formatDayAndTime(date, 'en', 'UTC');
-    expect([plain(fr.date), plain(fr.time)]).toEqual(['24 déc.', '14:05']);
-    expect([plain(en.date), plain(en.time)]).toEqual(['Dec 24', '2:05 PM']);
   });
 });

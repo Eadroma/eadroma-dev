@@ -19,11 +19,13 @@
       "down_other": "{{count}} sites ne répondent pas : {{names}}",
       "slow_one": ", {{count}} lent",
       "slow_other": ", {{count}} lents",
+      "slowNamed_one": "{{count}} site lent : {{names}}",
+      "slowNamed_other": "{{count}} sites lents : {{names}}",
       "none": "Aucun site vérifié",
       "checked": "Vérifié",
       "ci_one": "CI rouge sur {{count}} dépôt",
       "ci_other": "CI rouge sur {{count}} dépôts",
-      "stale": "Données du {{date}} à {{time}}, mise à jour en échec",
+      "stale": "Dépôts : GitHub n’a pas répondu, mise à jour en échec",
       "loading": "Vérification des sites…"
     },
     "sites": {
@@ -55,7 +57,8 @@
         "failure": "CI Échouée",
         "pending": "CI En cours",
         "none": "Aucune CI"
-      }
+      },
+      "unavailable": "État des dépôts indisponible : GitHub n’a pas répondu, mise à jour en échec."
     },
     "error": {
       "message": "Impossible de charger l’état des sites et des dépôts.",

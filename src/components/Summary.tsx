@@ -2,7 +2,7 @@ import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TriangleAlert } from 'lucide-react';
 import type { Summary as SummaryData } from '@/lib/summary';
-import { formatDayAndTime, formatExact, formatRelative } from '@/lib/relativeTime';
+import { formatExact, formatRelative } from '@/lib/relativeTime';
 
 interface SummaryProps {
   /** Null while loading. */
@@ -57,8 +57,7 @@ const CheckedAt: React.FC<{ iso: string; now: Date }> = ({ iso, now }) => {
 };
 
 const Summary: React.FC<SummaryProps> = ({ summary, checkedAt, stale, now }) => {
-  const { t, i18n } = useTranslation();
-  const lng = i18n.resolvedLanguage ?? 'en';
+  const { t } = useTranslation();
 
   if (!summary || !checkedAt) {
     return (
@@ -75,15 +74,21 @@ const Summary: React.FC<SummaryProps> = ({ summary, checkedAt, stale, now }) => 
     );
   }
 
-  const names = summary.down.join(', ');
-  const headline =
-    summary.tone === 'none'
-      ? t('home.summary.none')
-      : (summary.down.length > 0
-          ? t('home.summary.down', { count: summary.down.length, names })
-          : t('home.summary.answering', { count: summary.answering, total: summary.checked })) +
-        (summary.slow > 0 ? t('home.summary.slow', { count: summary.slow }) : '');
-  const staleAt = formatDayAndTime(new Date(checkedAt), lng);
+  const { down, slow } = summary;
+  let headline: string;
+  if (summary.tone === 'none') headline = t('home.summary.none');
+  else if (down.length > 0)
+    // With sites down, the slow ones get their own sentence and names (Designer, PR #13).
+    headline = [
+      t('home.summary.down', { count: down.length, names: down.join(', ') }),
+      ...(slow.length > 0
+        ? [t('home.summary.slowNamed', { count: slow.length, names: slow.join(', ') })]
+        : []),
+    ].join(' · ');
+  else
+    headline =
+      t('home.summary.answering', { count: summary.answering, total: summary.checked }) +
+      (slow.length > 0 ? t('home.summary.slow', { count: slow.length }) : '');
 
   return (
     <div className="rounded-[10px] bg-card px-[18px] pt-4 pb-1">
@@ -95,23 +100,23 @@ const Summary: React.FC<SummaryProps> = ({ summary, checkedAt, stale, now }) => 
         {headline}
       </p>
       <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+        <CheckedAt iso={checkedAt} now={now} />
         {stale ? (
-          <span className="flex min-h-11 items-center gap-1.5 font-semibold text-idle-text">
+          // api/status sets stale when GitHub did not answer: the sites are fresh, the
+          // repositories unknown, so no CI count either.
+          <span className="flex basis-full items-center gap-1.5 pb-3 font-semibold text-idle-text">
             <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
-            {t('home.summary.stale', staleAt)}
+            {t('home.summary.stale')}
           </span>
         ) : (
-          <CheckedAt iso={checkedAt} now={now} />
-        )}
-        {summary.ciFailures > 0 && (
-          <>
-            {!stale && <span aria-hidden="true">·</span>}
-            <span
-              className={`font-semibold text-destructive-text ${stale ? 'basis-full pb-3' : ''}`}
-            >
-              {t('home.summary.ci', { count: summary.ciFailures })}
-            </span>
-          </>
+          summary.ciFailures > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-semibold text-destructive-text">
+                {t('home.summary.ci', { count: summary.ciFailures })}
+              </span>
+            </>
+          )
         )}
       </p>
     </div>

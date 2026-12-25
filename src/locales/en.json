@@ -19,11 +19,13 @@
       "down_other": "{{count}} sites are not answering: {{names}}",
       "slow_one": ", {{count}} slow",
       "slow_other": ", {{count}} slow",
+      "slowNamed_one": "{{count}} slow site: {{names}}",
+      "slowNamed_other": "{{count}} slow sites: {{names}}",
       "none": "No site checked",
       "checked": "Checked",
       "ci_one": "CI failing on {{count}} repository",
       "ci_other": "CI failing on {{count}} repositories",
-      "stale": "Data from {{date}} at {{time}}, update failed",
+      "stale": "Repositories: GitHub did not answer, update failed",
       "loading": "Checking the sites…"
     },
     "sites": {
@@ -55,7 +57,8 @@
         "failure": "CI failed",
         "pending": "CI running",
         "none": "No CI"
-      }
+      },
+      "unavailable": "Repository status unavailable: GitHub did not answer, update failed."
     },
     "error": {
       "message": "Could not load the state of the sites and repositories.",

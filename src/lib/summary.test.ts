@@ -33,7 +33,7 @@ describe('summarize', () => {
       tone: 'ok',
       checked: 4,
       answering: 4,
-      slow: 0,
+      slow: [],
       down: [],
       ciFailures: 0,
     });
@@ -52,14 +52,14 @@ describe('summarize', () => {
       tone: 'slow',
       checked: 4,
       answering: 4,
-      slow: 1,
+      slow: ['Budget'],
     });
   });
 
   it('keeps down above slow when both happen', () => {
     expect(summarize(views('down', 'slow', 'up', 'down', 'soon'), [])).toMatchObject({
       tone: 'down',
-      slow: 1,
+      slow: ['Budget'],
       down: ['Portfolio', 'Atelier'],
     });
   });

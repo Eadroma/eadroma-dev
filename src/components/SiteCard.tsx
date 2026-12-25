@@ -72,7 +72,7 @@ const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false }) => {
       <p className={`text-sm text-muted-foreground ${soon ? 'max-sm:hidden' : ''}`}>
         {config.description[i18n.resolvedLanguage === 'fr' ? 'fr' : 'en']}
       </p>
-      {loading && !soon ? (
+      {loading ? (
         <div aria-hidden="true" className="flex h-[21px] items-center gap-2">
           <span className="size-2.5 rounded-full bg-secondary" />
           <span className="h-3.5 w-32 animate-pulse rounded bg-secondary" />

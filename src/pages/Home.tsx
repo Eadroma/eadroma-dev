@@ -157,7 +157,8 @@ const Home: React.FC = () => {
           <RepoTable
             repos={repoConfig}
             statuses={data?.repos ?? null}
-            sites={siteConfig}
+            sites={views}
+            stale={data?.stale}
             now={now}
           />
         </section>
