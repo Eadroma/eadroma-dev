@@ -17,5 +17,14 @@
     "label": "Links",
     "portfolio": "Portfolio",
     "source": "Source code"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "account": "Account: {{name}}",
+    "signedInAs": "Signed in as {{name}}",
+    "signOut": "Sign out",
+    "signOutFailed": "Signing out failed. Try again.",
+    "loginFailed": "Sign-in did not go through.",
+    "dismiss": "Close"
   }
 }

@@ -17,5 +17,14 @@
     "label": "Liens",
     "portfolio": "Portfolio",
     "source": "Code source"
+  },
+  "auth": {
+    "signIn": "Connexion",
+    "account": "Compte de {{name}}",
+    "signedInAs": "Connecté : {{name}}",
+    "signOut": "Déconnexion",
+    "signOutFailed": "La déconnexion a échoué. Réessaie.",
+    "loginFailed": "La connexion n’a pas abouti.",
+    "dismiss": "Fermer"
   }
 }
