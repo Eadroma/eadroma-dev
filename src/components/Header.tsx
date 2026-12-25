@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowUpRight } from 'lucide-react';
 import { portfolioUrl } from '@/config/links';
 import AccountMenu from './AccountMenu';
+import LocaleSwitcher from './LocaleSwitcher';
 import ThemeToggle from './ThemeToggle';
 
 // Brand marks, the same in every language.
@@ -41,6 +42,7 @@ const Header: React.FC = () => {
           {t('header.portfolio')}
           <ArrowUpRight aria-hidden="true" className="size-4" />
         </a>
+        <LocaleSwitcher />
         <ThemeToggle />
         <AccountMenu />
       </div>
