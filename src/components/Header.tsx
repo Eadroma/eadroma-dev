@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight } from 'lucide-react';
 import { portfolioUrl } from '@/config/links';
+import AccountMenu from './AccountMenu';
 import ThemeToggle from './ThemeToggle';
 
 // Brand marks, the same in every language.
@@ -41,6 +42,7 @@ const Header: React.FC = () => {
           <ArrowUpRight aria-hidden="true" className="size-4" />
         </a>
         <ThemeToggle />
+        <AccountMenu />
       </div>
     </header>
   );

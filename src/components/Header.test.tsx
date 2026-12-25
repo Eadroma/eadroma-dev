@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
 import Footer from './Footer';
 import Header from './Header';
@@ -12,6 +12,11 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  // No api/ in tests: /api/me answers 401, as for any visitor.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response(null, { status: 401 }))),
+  );
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -22,6 +27,7 @@ afterEach(() => {
     root.unmount();
   });
   container.remove();
+  vi.unstubAllGlobals();
   window.localStorage.clear();
   document.documentElement.className = '';
 });
@@ -91,11 +97,16 @@ describe('Header', () => {
     expect(window.localStorage.getItem('eadroma-theme')).toBeNull();
   });
 
-  it('has no sign-in button until #4, the theme toggle last', async () => {
+  it('ends with the theme toggle, then « Connexion »', async () => {
     await render('fr');
+    await act(async () => {
+      await Promise.resolve();
+    });
     const header = container.querySelector('header > div');
     expect(header?.querySelectorAll('button')).toHaveLength(1);
-    expect(header?.lastElementChild).toBe(themeButton());
-    expect(container.textContent).not.toMatch(/Connexion|Sign in/);
+    const signIn = header?.lastElementChild?.querySelector('a');
+    expect(signIn?.textContent).toBe('Connexion');
+    expect(signIn?.getAttribute('href')).toBe('/api/auth/login');
+    expect(header?.lastElementChild?.previousElementSibling).toBe(themeButton());
   });
 });
