@@ -80,7 +80,7 @@ describe('GET /api/owner', () => {
 
   it('answers the owner with alerts and OWNER_REPOS, private and uncached', async () => {
     fetchDependabotAlerts.mockResolvedValue({ alerts: [summary] });
-    fetchOwnerRepos.mockResolvedValue([privateRepo]);
+    fetchOwnerRepos.mockResolvedValue({ repos: [privateRepo], skipped: 0 });
     const res = await call(await ownerCookie());
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
@@ -105,6 +105,39 @@ describe('GET /api/owner', () => {
     ]);
   });
 
+  it('sends alerts sorted by worst severity, then count: critical, 2 high, medium', async () => {
+    // The real fetchDependabotAlerts, with GitHub's REST answers faked per repository.
+    const actual = await vi.importActual<typeof import('./_lib/github')>('./_lib/github');
+    const alert = (severity: string) => ({
+      dependency: { package: { name: 'pkg' } },
+      security_advisory: { severity },
+    });
+    const answers: Record<string, unknown[]> = {
+      'Eadroma/Discord-Portfolio': [alert('critical'), alert('high'), alert('low')],
+      'Eadroma/BudgetPlanner': [alert('medium')],
+      'someone/private-a': [alert('high'), alert('high')],
+    };
+    const github = vi.fn((input: string | URL | Request) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      const key = Object.keys(answers).find((k) => url.includes(`/repos/${k}/`));
+      return Promise.resolve(Response.json(key ? answers[key] : []));
+    });
+    fetchDependabotAlerts.mockImplementation(
+      (list: Parameters<typeof actual.fetchDependabotAlerts>[0]) =>
+        actual.fetchDependabotAlerts(list, { fetch: github, token: 'test-token' }),
+    );
+    fetchOwnerRepos.mockResolvedValue({ repos: [], skipped: 0 });
+    const res = await call(await ownerCookie());
+    const body = (await res.json()) as { alerts: { fullName: string; total: number }[] };
+    // Config order is Discord-Portfolio, BudgetPlanner, ... then OWNER_REPOS: the sort moves the
+    // two high alerts of someone/private-a before the medium one of BudgetPlanner.
+    expect(body.alerts.map((a) => [a.fullName, a.total])).toEqual([
+      ['Eadroma/Discord-Portfolio', 3],
+      ['someone/private-a', 2],
+      ['Eadroma/BudgetPlanner', 1],
+    ]);
+  });
+
   it('passes on short error codes, never GitHub’s text', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fetchDependabotAlerts.mockResolvedValue({ alerts: [], error: 'forbidden' });
@@ -120,10 +153,24 @@ describe('GET /api/owner', () => {
     });
   });
 
+  it('says forbidden when GitHub left out a tracked repository, without naming it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    fetchDependabotAlerts.mockResolvedValue({ alerts: [] });
+    fetchOwnerRepos.mockResolvedValue({ repos: [], skipped: 2 });
+    const body = await (await call(await ownerCookie())).json();
+    expect(body).toEqual({
+      checkedAt: expect.any(String),
+      alerts: [],
+      repos: [],
+      reposError: 'forbidden',
+    });
+    expect(JSON.stringify(body)).not.toContain('private-a');
+  });
+
   it('answers a generic 500, uncached, on an unexpected error', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fetchDependabotAlerts.mockRejectedValue(new Error('token ghp_secret leaked in message'));
-    fetchOwnerRepos.mockResolvedValue([]);
+    fetchOwnerRepos.mockResolvedValue({ repos: [], skipped: 0 });
     const res = await call(await ownerCookie());
     expect(res.status).toBe(500);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
@@ -135,7 +182,7 @@ describe('GET /api/owner', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.stubEnv('OWNER_REPOS', 'someone/..,secret-thing');
     fetchDependabotAlerts.mockResolvedValue({ alerts: [] });
-    fetchOwnerRepos.mockResolvedValue([]);
+    fetchOwnerRepos.mockResolvedValue({ repos: [], skipped: 0 });
     const res = await call(await ownerCookie());
     expect(res.status).toBe(200);
     expect(fetchOwnerRepos).toHaveBeenCalledWith([]);

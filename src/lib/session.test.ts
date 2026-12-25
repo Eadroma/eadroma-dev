@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchMe, initial, isMe, LOGOUT_EVENT, logout, takeLoginFailed } from './session';
+import { fetchMe, initial, isMe, LOGOUT_EVENT, logout, sharedMe, takeLoginFailed } from './session';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -42,6 +42,23 @@ describe('client session', () => {
     expect(await fetchMe()).toBeNull();
     fetchMock.mockRejectedValueOnce(new TypeError('offline'));
     expect(await fetchMe()).toBeNull();
+  });
+
+  it('shares one /api/me request between callers of the same task', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(Response.json({ owner: true, name: 'O', avatar: null })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const [a, b] = await Promise.all([sharedMe(), sharedMe()]);
+    expect(a).toEqual({ owner: true, name: 'O', avatar: null });
+    expect(b).toBe(a);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Nothing kept afterwards: a later call asks again (a sign-out or a 401 is never reused).
+    fetchMock.mockImplementationOnce(() =>
+      Promise.resolve(Response.json({ error: 'unauthenticated' }, { status: 401 })),
+    );
+    expect(await sharedMe()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('signs out with a POST', async () => {

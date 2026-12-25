@@ -137,9 +137,9 @@ async function queryRepos(
   options: GithubOptions,
   token: string | undefined,
   privacy: Privacy,
-): Promise<{ status: RepoStatus; isPrivate: boolean }[]> {
+): Promise<{ list: { status: RepoStatus; isPrivate: boolean }[]; skipped: number }> {
   if (!token) throw new GithubError('GitHub token is not set');
-  if (repos.length === 0) return [];
+  if (repos.length === 0) return { list: [], skipped: 0 };
 
   const { signal, done } = signalAfter(options.timeoutMs);
   let body: unknown;
@@ -161,14 +161,19 @@ async function queryRepos(
 
   const data = isRecord(body) ? body.data : null;
   if (!isRecord(data)) throw new GithubError('no data');
-  const result: { status: RepoStatus; isPrivate: boolean }[] = [];
+  const list: { status: RepoStatus; isPrivate: boolean }[] = [];
+  let skipped = 0;
   repos.forEach((repo, i) => {
     const parsed = parseRepo(data[`r${i}`], repo, privacy);
-    if (parsed) result.push(parsed);
+    if (parsed) {
+      list.push(parsed);
+      return;
+    }
+    skipped += 1;
     // Logged by position: an OWNER_REPOS name is private and stays out of the logs.
-    else console.warn(`github: skipped repository #${i + 1}`);
+    console.warn(`github: skipped repository #${i + 1}`);
   });
-  return result;
+  return { list, skipped };
 }
 
 /**
@@ -181,22 +186,22 @@ export async function fetchRepos(
   options: GithubOptions = {},
 ): Promise<RepoStatus[]> {
   const token = options.token ?? process.env.GITHUB_TOKEN;
-  return (await queryRepos(repos, options, token, 'publicOnly')).map((repo) => repo.status);
+  return (await queryRepos(repos, options, token, 'publicOnly')).list.map((repo) => repo.status);
 }
 
 /**
  * The owner's variant, for api/owner only (behind requireOwner, never cached): the same query,
- * but private repositories are kept and flagged. Never use it for a public response.
+ * but private repositories are kept and flagged. Never use it for a public response. `skipped`
+ * counts the repositories GitHub did not return (usually a token without access to them): the
+ * caller says so, without naming them.
  */
 export async function fetchOwnerRepos(
   repos: RepoConfig[],
   options: GithubOptions = {},
-): Promise<OwnerRepoStatus[]> {
+): Promise<{ repos: OwnerRepoStatus[]; skipped: number }> {
   const token = options.token ?? ownerToken();
-  return (await queryRepos(repos, options, token, 'keepPrivate')).map(({ status, isPrivate }) => ({
-    ...status,
-    isPrivate,
-  }));
+  const { list, skipped } = await queryRepos(repos, options, token, 'keepPrivate');
+  return { repos: list.map(({ status, isPrivate }) => ({ ...status, isPrivate })), skipped };
 }
 
 // GitHub's own rules for owner and repository names, as in src/config/validate.ts, and stricter:
@@ -266,6 +271,12 @@ async function repoAlerts(
       },
       signal,
     });
+    // Rate limit (429, or a 403 with no request left): GitHub is busy, not a missing right.
+    if (
+      response.status === 429 ||
+      (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0')
+    )
+      return 'unavailable';
     // 401/403: no « Dependabot alerts: read » (or alerts turned off); 404: no access to the repo.
     if ([401, 403, 404].includes(response.status)) return 'forbidden';
     if (!response.ok) return 'unavailable';
@@ -286,8 +297,10 @@ async function repoAlerts(
     total += 1;
     const advisory = isRecord(alert.security_advisory) ? alert.security_advisory : null;
     const severity = advisory?.severity;
-    if ((SEVERITIES as readonly unknown[]).includes(severity))
-      bySeverity[severity as Severity] += 1;
+    // An unknown or missing severity counts as low: every alert of the total is in a severity.
+    bySeverity[
+      (SEVERITIES as readonly unknown[]).includes(severity) ? (severity as Severity) : 'low'
+    ] += 1;
     const dependency = isRecord(alert.dependency) ? alert.dependency : null;
     const pkg = isRecord(dependency?.package) ? dependency.package.name : null;
     if (typeof pkg === 'string' && PACKAGE.test(pkg)) packages.add(pkg);

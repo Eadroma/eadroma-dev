@@ -163,7 +163,8 @@ describe('fetchOwnerRepos', () => {
   it('keeps private repositories and flags them, unlike fetchRepos', async () => {
     const data = { data: { r0: node('SUCCESS', { isPrivate: true }), r1: node(null) } };
     const owner = await fetchOwnerRepos(repos, { fetch: answer(data), token });
-    expect(owner.map((r) => [r.fullName, r.isPrivate])).toEqual([
+    expect(owner.skipped).toBe(0);
+    expect(owner.repos.map((r) => [r.fullName, r.isPrivate])).toEqual([
       ['Eadroma/Discord-Portfolio', true],
       ['Eadroma/Arkan', false],
     ]);
@@ -171,6 +172,21 @@ describe('fetchOwnerRepos', () => {
     const pub = await fetchRepos(repos, { fetch: answer(data), token });
     expect(pub.map((r) => r.fullName)).toEqual(['Eadroma/Arkan']);
     expect(pub[0]).not.toHaveProperty('isPrivate');
+  });
+
+  it('counts the repositories GitHub left out (null node), one or all', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const errors = [{ type: 'NOT_FOUND', message: 'Could not resolve to a Repository' }];
+    const one = await fetchOwnerRepos(repos, {
+      fetch: answer({ data: { r0: null, r1: node(null) }, errors }),
+      token,
+    });
+    expect(one).toMatchObject({ skipped: 1, repos: [{ fullName: 'Eadroma/Arkan' }] });
+    const all = await fetchOwnerRepos(repos, {
+      fetch: answer({ data: { r0: null, r1: null }, errors }),
+      token,
+    });
+    expect(all).toEqual({ repos: [], skipped: 2 });
   });
 
   it('logs a skipped repository by position, never by name', async () => {
@@ -294,6 +310,46 @@ describe('fetchDependabotAlerts', () => {
     expect(JSON.stringify(result)).not.toContain('Resource not accessible');
   });
 
+  it('says unavailable, not forbidden, on a rate limit (429, or 403 with none left)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    for (const response of [
+      () => Response.json({ message: 'secondary rate limit' }, { status: 429 }),
+      () =>
+        Response.json(
+          { message: 'API rate limit exceeded' },
+          { status: 403, headers: { 'x-ratelimit-remaining': '0' } },
+        ),
+    ]) {
+      const fetch = vi.fn(() => Promise.resolve(response()));
+      expect(await fetchDependabotAlerts(repos.slice(0, 1), { fetch, token })).toEqual({
+        alerts: [],
+        error: 'unavailable',
+      });
+    }
+    // A plain 403 with requests left is still a missing right.
+    const forbidden = vi.fn(() =>
+      Promise.resolve(
+        Response.json({}, { status: 403, headers: { 'x-ratelimit-remaining': '4999' } }),
+      ),
+    );
+    expect(
+      (await fetchDependabotAlerts(repos.slice(0, 1), { fetch: forbidden, token })).error,
+    ).toBe('forbidden');
+  });
+
+  it('counts an alert of unknown or missing severity as low', async () => {
+    const fetch = answer([
+      { security_advisory: { severity: 'moderate' } },
+      { security_advisory: null },
+      { security_advisory: { severity: 'high' } },
+    ]);
+    const { alerts } = await fetchDependabotAlerts(repos.slice(0, 1), { fetch, token });
+    expect(alerts[0]).toMatchObject({
+      total: 3,
+      bySeverity: { critical: 0, high: 1, medium: 0, low: 2 },
+    });
+  });
+
   it('says unavailable on a network failure, a 5xx or an odd body', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const one = repos.slice(0, 1);
@@ -324,7 +380,8 @@ describe('fetchDependabotAlerts', () => {
     const { alerts } = await fetchDependabotAlerts(repos.slice(0, 1), { fetch, token });
     expect(alerts[0]?.packages).toEqual(['ok-pkg', 'x']);
     expect(alerts[0]?.total).toBe(3);
-    expect(alerts[0]?.bySeverity.low).toBe(2);
+    // The alert of unknown severity counts as low: the severities always add up to the total.
+    expect(alerts[0]?.bySeverity.low).toBe(3);
   });
 });
 

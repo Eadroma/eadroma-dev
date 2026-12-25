@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogOut, X } from 'lucide-react';
-import { fetchMe, initial, LOGIN_URL, logout, takeLoginFailed, type Me } from '@/lib/session';
+import { initial, LOGIN_URL, logout, sharedMe, takeLoginFailed, type Me } from '@/lib/session';
 
 const focus = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const panel =
@@ -26,7 +26,7 @@ const AccountMenu: React.FC = () => {
   useEffect(() => {
     setLoginFailed(takeLoginFailed());
     const controller = new AbortController();
-    void fetchMe(controller.signal).then((value) => {
+    void sharedMe().then((value) => {
       if (!controller.signal.aborted) setMe(value);
     });
     return () => controller.abort();

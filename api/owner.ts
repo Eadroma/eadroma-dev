@@ -24,7 +24,9 @@ async function ownerRepoStatuses(
   repos: RepoConfig[],
 ): Promise<{ repos: OwnerRepoStatus[]; error?: OwnerError }> {
   try {
-    return { repos: await fetchOwnerRepos(repos) };
+    const { repos: list, skipped } = await fetchOwnerRepos(repos);
+    // A repository GitHub left out (no access, renamed): the list is incomplete, say so.
+    return skipped > 0 ? { repos: list, error: 'forbidden' } : { repos: list };
   } catch (error) {
     // GithubError messages are generic; anything else is reduced to its name.
     console.error(

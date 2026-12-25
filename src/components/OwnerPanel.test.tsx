@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
 import { logout } from '@/lib/session';
 import type { OwnerResponse } from '@/types/owner';
+import AccountMenu from './AccountMenu';
 import OwnerPanel from './OwnerPanel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -113,17 +114,17 @@ describe('OwnerPanel', () => {
     expect(init).toMatchObject({ credentials: 'same-origin', cache: 'no-store' });
     const section = container.querySelector('section');
     expect(section?.querySelector('h2')?.textContent).toBe('Vue propriétaireToi seul');
-    expect(text()).toContain('3 alertes Dependabot · 1 critique, 1 haute, 1 faible');
-    expect(text()).toContain('1 alerte Dependabot · 1 moyenne');
+    expect(text()).toContain('3 alertes · 1 critique, 1 haute, 1 faible');
+    expect(text()).toContain('1 alerte · 1 moyenne');
     expect(text()).toContain('undici, vite');
     expect(text()).toContain('privé·CI Réussie·3 PR ouvertes');
     expect(text()).toContain('il y a 1 h');
   });
 
-  it('shows two titled groups, alerts then tracked private repositories', async () => {
+  it('shows two titled groups, alerts then tracked repositories', async () => {
     await render(server(() => json(ME)));
     const groups = [...container.querySelectorAll('h3')].map((h) => h.textContent);
-    expect(groups).toEqual(['Alertes Dependabot', 'Dépôts privés suivis']);
+    expect(groups).toEqual(['Alertes Dependabot', 'Dépôts suivis']);
     const lists = [...container.querySelectorAll('ul')];
     expect(lists.map((ul) => ul.getAttribute('aria-labelledby'))).toEqual([
       'owner-alerts',
@@ -231,9 +232,27 @@ describe('OwnerPanel', () => {
       ),
     );
     expect(text()).toContain('Aucune alerte ouverte.');
-    expect(text()).toContain('Aucun dépôt privé suivi.');
+    expect(text()).toContain('Aucun dépôt suivi.');
     // No empty list for a screen reader to announce.
     expect(container.querySelectorAll('ul')).toHaveLength(0);
+  });
+
+  it('says the tracked list is incomplete instead of empty when GitHub left some out', async () => {
+    for (const repos of [[], owner.repos]) {
+      // A fresh mount each time, so the panel asks again.
+      act(() => root.render(null));
+      await render(
+        server(
+          () => json(ME),
+          () => json({ ...owner, repos, reposError: 'forbidden' }),
+        ),
+      );
+      expect(text()).toContain(
+        'Dépôts suivis incomplets : le jeton n’a pas accès à tous les dépôts.',
+      );
+      expect(text()).not.toContain('Aucun dépôt suivi.');
+    }
+    expect(text()).toContain('private-watch');
   });
 
   it('shows one line when /api/owner fails, and nothing raw', async () => {
@@ -278,6 +297,25 @@ describe('OwnerPanel', () => {
       ),
     );
     expect(container.innerHTML).toBe('');
+  });
+
+  it('shares a single /api/me request with AccountMenu', async () => {
+    const fetchMock = server(() => json(ME));
+    vi.stubGlobal('fetch', fetchMock);
+    await act(async () => {
+      root.render(
+        <>
+          <AccountMenu />
+          <OwnerPanel now={now} />
+        </>,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(calls(fetchMock, '/api/me')).toHaveLength(1);
+    expect(container.querySelector('button[aria-label]')?.getAttribute('aria-label')).toBe(
+      'Compte de Owner',
+    );
+    expect(text()).toContain('private-watch');
   });
 
   it('drops every private value on sign-out', async () => {

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RotateCw, TriangleAlert } from 'lucide-react';
-import { fetchMe, LOGOUT_EVENT } from '@/lib/session';
+import { LOGOUT_EVENT, sharedMe } from '@/lib/session';
 import { formatExact, formatRelative } from '@/lib/relativeTime';
 import {
   OWNER_ERRORS,
@@ -148,7 +148,8 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
     window.addEventListener(LOGOUT_EVENT, onLogout);
 
     void (async () => {
-      if (!(await fetchMe(signal)) || stopped()) return;
+      // Shared with AccountMenu: one /api/me request for both.
+      if (!(await sharedMe()) || stopped()) return;
       setLoad({ kind: 'loading' });
       try {
         const res = await fetch('/api/owner', {
@@ -325,7 +326,11 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
             </ul>
           )}
           {data.reposError ? (
-            <Notice>{t('owner.reposUnavailable')}</Notice>
+            <Notice>
+              {data.reposError === 'forbidden'
+                ? t('owner.reposForbidden')
+                : t('owner.reposUnavailable')}
+            </Notice>
           ) : (
             data.repos.length === 0 && <p className={empty}>{t('owner.noRepos')}</p>
           )}

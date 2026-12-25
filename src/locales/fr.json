@@ -91,10 +91,10 @@
     "loading": "Chargement de la vue propriétaire…",
     "error": "Vue propriétaire indisponible pour le moment.",
     "alertsLabel": "Alertes Dependabot",
-    "reposLabel": "Dépôts privés suivis",
-    "alerts_one": "{{count}} alerte Dependabot",
-    "alerts_other": "{{count}} alertes Dependabot",
-    "alertsMore": "Plus de {{count}} alertes Dependabot",
+    "reposLabel": "Dépôts suivis",
+    "alerts_one": "{{count}} alerte",
+    "alerts_other": "{{count}} alertes",
+    "alertsMore": "Plus de {{count}} alertes",
     "severity": {
       "critical_one": "{{count}} critique",
       "critical_other": "{{count}} critiques",
@@ -110,8 +110,9 @@
     "alertsForbidden": "Alertes Dependabot incomplètes : le jeton GitHub n’a pas le droit « Dependabot alerts: read » sur tous les dépôts.",
     "alertsUnavailable": "Alertes Dependabot incomplètes : GitHub n’a pas répondu.",
     "reposUnavailable": "État des dépôts suivis indisponible : GitHub n’a pas répondu.",
-    "noRepos": "Aucun dépôt privé suivi.",
+    "noRepos": "Aucun dépôt suivi.",
     "private": "privé",
-    "public": "public"
+    "public": "public",
+    "reposForbidden": "Dépôts suivis incomplets : le jeton n’a pas accès à tous les dépôts."
   }
 }

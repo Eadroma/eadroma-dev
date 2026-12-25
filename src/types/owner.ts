@@ -48,6 +48,9 @@ export interface OwnerResponse {
   alertsError?: OwnerError;
   /** The repositories of OWNER_REPOS, in its order. */
   repos: OwnerRepoStatus[];
-  /** Set when GitHub did not answer for OWNER_REPOS: `repos` is then empty. */
+  /**
+   * `forbidden`: GitHub left out at least one repository (the token cannot read it), `repos` is
+   * partial. `unavailable`: GitHub did not answer, `repos` is empty.
+   */
   reposError?: OwnerError;
 }
