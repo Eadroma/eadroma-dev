@@ -36,3 +36,20 @@ export function storePreference(preference: ThemePreference) {
     // Storage blocked: the choice lasts until the tab closes.
   }
 }
+
+/** The browser bar color of each theme: the theme's --background, as in index.html. */
+export const THEME_COLORS: Record<Theme, string> = { light: '#f2f3f5', dark: '#1e1f22' };
+
+/**
+ * index.html has one <meta name="theme-color"> per prefers-color-scheme. A chosen theme gives both
+ * its color (their media stays); `system` gives each back its own. The inline script in index.html
+ * does the same before first paint.
+ */
+export function applyThemeColor(preference: ThemePreference) {
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const own = (meta.getAttribute('media') ?? '').includes('dark')
+      ? THEME_COLORS.dark
+      : THEME_COLORS.light;
+    meta.content = preference === 'system' ? own : THEME_COLORS[preference];
+  }
+}

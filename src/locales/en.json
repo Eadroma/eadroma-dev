@@ -11,7 +11,60 @@
   },
   "home": {
     "title": "Sites and projects",
-    "subtitle": "Every x.eadroma.dev site, and the state of its repositories."
+    "subtitle": "Every x.eadroma.dev site, and the state of its repositories.",
+    "summary": {
+      "answering_one": "{{count}} site of {{total}} is answering",
+      "answering_other": "{{count}} sites of {{total}} are answering",
+      "down_one": "{{count}} site is not answering: {{names}}",
+      "down_other": "{{count}} sites are not answering: {{names}}",
+      "slow_one": ", {{count}} slow",
+      "slow_other": ", {{count}} slow",
+      "slowNamed_one": "{{count}} slow site: {{names}}",
+      "slowNamed_other": "{{count}} slow sites: {{names}}",
+      "none": "No site checked",
+      "checked": "Checked",
+      "ci_one": "CI failing on {{count}} repository",
+      "ci_other": "CI failing on {{count}} repositories",
+      "loading": "Checking the sites…"
+    },
+    "sites": {
+      "title": "Sites",
+      "open": "Open",
+      "openLabel": "Open {{name}}",
+      "state": {
+        "up": "Online",
+        "slow": "Slow",
+        "down": "Offline",
+        "soon": "Soon",
+        "unknown": "Not checked"
+      }
+    },
+    "repos": {
+      "title": "Public repositories",
+      "repo": "Repository",
+      "ci": "CI on main",
+      "prs": "PRs",
+      "lastCommit": "Last commit",
+      "site": "Site",
+      "language": "Language: {{name}}",
+      "noSite": "No site",
+      "notAvailable": "Not available",
+      "openPrs_zero": "No PRs",
+      "openPrs_one": "{{count}} open PR",
+      "openPrs_other": "{{count}} open PRs",
+      "state": {
+        "success": "CI passed",
+        "failure": "CI failed",
+        "pending": "CI running",
+        "none": "No CI"
+      },
+      "unavailable": "Repository status unavailable: GitHub did not respond."
+    },
+    "error": {
+      "message": "Could not load the state of the sites and repositories.",
+      "retry": "Try again"
+    },
+    "loading": "Loading"
   },
   "footer": {
     "label": "Links",
