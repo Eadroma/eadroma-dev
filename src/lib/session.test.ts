@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchMe, initial, isMe, logout, takeLoginFailed } from './session';
+import { fetchMe, initial, isMe, LOGOUT_EVENT, logout, takeLoginFailed } from './session';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -54,6 +54,22 @@ describe('client session', () => {
     );
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 403 }));
     expect(await logout()).toBe(false);
+  });
+
+  it('tells private views about a successful sign-out only', async () => {
+    const listener = vi.fn();
+    window.addEventListener(LOGOUT_EVENT, listener);
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 403 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await logout();
+    expect(listener).not.toHaveBeenCalled();
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    await logout();
+    expect(listener).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await logout();
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener(LOGOUT_EVENT, listener);
   });
 
   it('takes the initial of a name', () => {

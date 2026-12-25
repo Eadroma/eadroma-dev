@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RotateCw, TriangleAlert } from 'lucide-react';
 import { RepoTable, SiteCard, Summary } from '@/components';
+import OwnerPanel from '@/components/OwnerPanel';
 import { repos as repoConfig } from '@/config/repos';
 import { sites as siteConfig } from '@/config/sites';
 import { sortSites } from '@/lib/sortSites';
@@ -188,6 +189,9 @@ const Home: React.FC = () => {
           />
         </section>
       )}
+
+      {/* Renders nothing until /api/me says the owner is signed in; stays when /api/status fails. */}
+      <OwnerPanel now={now} />
     </>
   );
 };

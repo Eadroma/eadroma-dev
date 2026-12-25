@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RepoConfig } from '../../src/config/types';
-import { buildQuery, ciState, fetchRepos, GithubError } from './github';
+import {
+  buildQuery,
+  ciState,
+  fetchDependabotAlerts,
+  fetchOwnerRepos,
+  fetchRepos,
+  GithubError,
+  MAX_OWNER_REPOS,
+  parseOwnerRepos,
+} from './github';
 
 const repos: RepoConfig[] = [
   { owner: 'Eadroma', name: 'Discord-Portfolio', siteId: 'portfolio' },
@@ -145,5 +154,174 @@ describe('buildQuery', () => {
     expect(query).not.toContain('Arkan');
     expect(query).toContain('r0: repository(owner: $o0, name: $n0)');
     expect(query).toContain('pullRequests(states: OPEN) { totalCount }');
+  });
+});
+
+describe('fetchOwnerRepos', () => {
+  it('keeps private repositories and flags them, unlike fetchRepos', async () => {
+    const data = { data: { r0: node('SUCCESS', { isPrivate: true }), r1: node(null) } };
+    const owner = await fetchOwnerRepos(repos, { fetch: answer(data), token });
+    expect(owner.map((r) => [r.fullName, r.isPrivate])).toEqual([
+      ['Eadroma/Discord-Portfolio', true],
+      ['Eadroma/Arkan', false],
+    ]);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const pub = await fetchRepos(repos, { fetch: answer(data), token });
+    expect(pub.map((r) => r.fullName)).toEqual(['Eadroma/Arkan']);
+    expect(pub[0]).not.toHaveProperty('isPrivate');
+  });
+
+  it('logs a skipped repository by position, never by name', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await fetchOwnerRepos([{ owner: 'someone', name: 'secret-project' }], {
+      fetch: answer({ data: { r0: null } }),
+      token,
+    });
+    expect(warn).toHaveBeenCalledWith('github: skipped repository #1');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('secret-project');
+  });
+
+  it('throws a generic GithubError like fetchRepos', async () => {
+    const fetch = answer({ message: 'Bad credentials' }, 401);
+    await expect(fetchOwnerRepos(repos, { fetch, token })).rejects.toThrow('github: HTTP 401');
+  });
+});
+
+describe('parseOwnerRepos', () => {
+  it('reads comma-separated owner/name entries, trimmed', () => {
+    expect(parseOwnerRepos(' someone/private-a ,someone/b.c_d ,')).toEqual([
+      { owner: 'someone', name: 'private-a' },
+      { owner: 'someone', name: 'b.c_d' },
+    ]);
+    expect(parseOwnerRepos(undefined)).toEqual([]);
+    expect(parseOwnerRepos('')).toEqual([]);
+  });
+
+  it('ignores invalid and duplicate entries and logs them without their value', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const bad = [
+      'someone/..',
+      'someone/.',
+      'someone',
+      'someone/a/b',
+      '-someone/a',
+      'someone/a b',
+      'someone/a%2F..',
+      '../secret-x',
+      'https://github.com/someone/a',
+    ];
+    expect(parseOwnerRepos([...bad, 'someone/ok', 'SOMEONE/OK'].join(','))).toEqual([
+      { owner: 'someone', name: 'ok' },
+    ]);
+    expect(warn).toHaveBeenCalledTimes(bad.length + 1);
+    expect(warn).toHaveBeenCalledWith('owner: ignored OWNER_REPOS entry #1 (invalid)');
+    expect(warn).toHaveBeenLastCalledWith('owner: ignored OWNER_REPOS entry #11 (duplicate)');
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/someone|secret-x|github\.com/i);
+  });
+
+  it(`keeps at most ${MAX_OWNER_REPOS} repositories`, () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const list = Array.from({ length: MAX_OWNER_REPOS + 3 }, (_, i) => `someone/r${i}`);
+    expect(parseOwnerRepos(list.join(','))).toHaveLength(MAX_OWNER_REPOS);
+  });
+});
+
+describe('fetchDependabotAlerts', () => {
+  const alert = (severity: string, pkg: string) => ({
+    number: 1,
+    state: 'open',
+    dependency: { package: { ecosystem: 'npm', name: pkg } },
+    security_advisory: { severity, summary: 'Something' },
+  });
+  const byUrl = (map: Record<string, () => Response>) =>
+    vi.fn((input: string | URL | Request) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      const key = Object.keys(map).find((k) => url.includes(`/repos/${k}/`));
+      return Promise.resolve(key ? map[key]() : Response.json({}, { status: 500 }));
+    });
+
+  it('counts open alerts by severity and lists the packages, per repository', async () => {
+    const fetch = byUrl({
+      'Eadroma/Discord-Portfolio': () =>
+        Response.json([alert('high', 'vite'), alert('medium', 'undici'), alert('high', 'vite')]),
+      'Eadroma/Arkan': () => Response.json([]),
+    });
+    const result = await fetchDependabotAlerts(repos, { fetch, token });
+    expect(result).toEqual({
+      alerts: [
+        {
+          fullName: 'Eadroma/Discord-Portfolio',
+          total: 3,
+          bySeverity: { critical: 0, high: 2, medium: 1, low: 0 },
+          packages: ['undici', 'vite'],
+        },
+      ],
+    });
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(
+      'https://api.github.com/repos/Eadroma/Discord-Portfolio/dependabot/alerts?state=open&per_page=100',
+    );
+    expect((init.headers as Record<string, string>).Authorization).toBe(`bearer ${token}`);
+  });
+
+  it('flags more than one page', async () => {
+    const fetch = vi.fn(() =>
+      Promise.resolve(
+        Response.json([alert('low', 'a')], {
+          headers: { link: '<https://api.github.com/x?after=y>; rel="next"' },
+        }),
+      ),
+    );
+    const { alerts } = await fetchDependabotAlerts(repos.slice(0, 1), { fetch, token });
+    expect(alerts[0]?.more).toBe(true);
+  });
+
+  it('says forbidden when GitHub refuses, keeps the other repositories, no GitHub text', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const fetch = byUrl({
+      'Eadroma/Discord-Portfolio': () =>
+        Response.json(
+          { message: 'Resource not accessible by personal access token' },
+          { status: 403 },
+        ),
+      'Eadroma/Arkan': () => Response.json([alert('critical', 'openssl')]),
+    });
+    const result = await fetchDependabotAlerts(repos, { fetch, token });
+    expect(result.error).toBe('forbidden');
+    expect(result.alerts.map((a) => a.fullName)).toEqual(['Eadroma/Arkan']);
+    expect(JSON.stringify(result)).not.toContain('Resource not accessible');
+  });
+
+  it('says unavailable on a network failure, a 5xx or an odd body', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const one = repos.slice(0, 1);
+    for (const fetch of [
+      vi.fn(() => Promise.reject(new TypeError('getaddrinfo ENOTFOUND'))),
+      answer({ message: 'boom' }, 502),
+      answer({ not: 'an array' }),
+    ]) {
+      expect(await fetchDependabotAlerts(one, { fetch, token })).toEqual({
+        alerts: [],
+        error: 'unavailable',
+      });
+    }
+  });
+
+  it('never calls GitHub without a token', async () => {
+    vi.stubEnv('GITHUB_TOKEN', '');
+    const fetch = answer([]);
+    expect(await fetchDependabotAlerts(repos, { fetch })).toEqual({
+      alerts: [],
+      error: 'unavailable',
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('ignores package names that are not plain text', async () => {
+    const fetch = answer([alert('low', 'ok-pkg'), alert('low', 'bad name\n'), alert('nope', 'x')]);
+    const { alerts } = await fetchDependabotAlerts(repos.slice(0, 1), { fetch, token });
+    expect(alerts[0]?.packages).toEqual(['ok-pkg', 'x']);
+    expect(alerts[0]?.total).toBe(3);
+    expect(alerts[0]?.bySeverity.low).toBe(2);
   });
 });

@@ -1,7 +1,16 @@
 import type { RepoConfig } from '../../src/config/types.js';
+import {
+  MAX_PACKAGES,
+  SEVERITIES,
+  type DependabotSummary,
+  type OwnerError,
+  type OwnerRepoStatus,
+  type Severity,
+} from '../../src/types/owner.js';
 import type { CiState, RepoStatus } from '../../src/types/status.js';
 
 const ENDPOINT = 'https://api.github.com/graphql';
+const REST = 'https://api.github.com';
 const TIMEOUT_MS = 5_000;
 
 /**
@@ -68,11 +77,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 /**
- * One repository node, or null when it is missing, private or not shaped as asked (logged,
- * skipped): the response is public and cached, so a repository made private never shows.
+ * One repository node, or null when it is missing or not shaped as asked (logged, skipped).
+ * Private repositories are dropped unless `privacy` is `'keepPrivate'` (api/owner only): the public
+ * response is cached by the CDN, so a repository made private never shows there.
  */
-function parseRepo(node: unknown, repo: RepoConfig): RepoStatus | null {
-  if (!isRecord(node) || node.isPrivate !== false) return null;
+function parseRepo(
+  node: unknown,
+  repo: RepoConfig,
+  privacy: Privacy,
+): { status: RepoStatus; isPrivate: boolean } | null {
+  if (!isRecord(node) || typeof node.isPrivate !== 'boolean') return null;
+  if (node.isPrivate && privacy !== 'keepPrivate') return null;
   const target = isRecord(node.defaultBranchRef) ? node.defaultBranchRef.target : null;
   if (!isRecord(target) || typeof target.committedDate !== 'string') return null;
   const prs = isRecord(node.pullRequests) ? node.pullRequests.totalCount : null;
@@ -83,7 +98,7 @@ function parseRepo(node: unknown, repo: RepoConfig): RepoStatus | null {
     isRecord(lang) && typeof lang.name === 'string'
       ? { name: lang.name, color: typeof lang.color === 'string' ? lang.color : null }
       : null;
-  return {
+  const status: RepoStatus = {
     fullName: `${repo.owner}/${repo.name}`,
     ci: ciState(rollup),
     openPrs: prs,
@@ -91,35 +106,42 @@ function parseRepo(node: unknown, repo: RepoConfig): RepoStatus | null {
     language,
     ...(repo.siteId !== undefined && { siteId: repo.siteId }),
   };
+  return { status, isPrivate: node.isPrivate };
 }
 
-/**
- * State of the configured public repositories, in config order. A repository GitHub doesn't
- * return (renamed, empty) or reports private is left out. Throws GithubError when the request fails.
- */
-export async function fetchRepos(
+/** Never a boolean or a default: dropping private repositories must stay the obvious path. */
+type Privacy = 'publicOnly' | 'keepPrivate';
+
+function signalAfter(ms: number | undefined) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, ms ?? TIMEOUT_MS);
+  return { signal: controller.signal, done: () => clearTimeout(timer) };
+}
+
+const headers = (token: string) => ({
+  Authorization: `bearer ${token}`,
+  'User-Agent': 'eadroma-dev',
+});
+
+async function queryRepos(
   repos: RepoConfig[],
-  options: GithubOptions = {},
-): Promise<RepoStatus[]> {
+  options: GithubOptions,
+  privacy: Privacy,
+): Promise<{ status: RepoStatus; isPrivate: boolean }[]> {
   const token = options.token ?? process.env.GITHUB_TOKEN;
   if (!token) throw new GithubError('GITHUB_TOKEN is not set');
   if (repos.length === 0) return [];
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, options.timeoutMs ?? TIMEOUT_MS);
+  const { signal, done } = signalAfter(options.timeoutMs);
   let body: unknown;
   try {
     const response = await (options.fetch ?? fetch)(ENDPOINT, {
       method: 'POST',
-      headers: {
-        Authorization: `bearer ${token}`,
-        'Content-Type': 'application/json',
-        'User-Agent': 'eadroma-dev',
-      },
+      headers: { ...headers(token), 'Content-Type': 'application/json' },
       body: JSON.stringify(buildQuery(repos)),
-      signal: controller.signal,
+      signal,
     });
     if (!response.ok) throw new GithubError(`HTTP ${response.status}`);
     body = await response.json();
@@ -127,16 +149,176 @@ export async function fetchRepos(
     if (error instanceof GithubError) throw error;
     throw new GithubError('request failed');
   } finally {
-    clearTimeout(timer);
+    done();
   }
 
   const data = isRecord(body) ? body.data : null;
   if (!isRecord(data)) throw new GithubError('no data');
-  const result: RepoStatus[] = [];
+  const result: { status: RepoStatus; isPrivate: boolean }[] = [];
   repos.forEach((repo, i) => {
-    const status = parseRepo(data[`r${i}`], repo);
-    if (status) result.push(status);
-    else console.warn(`github: skipped ${repo.owner}/${repo.name}`);
+    const parsed = parseRepo(data[`r${i}`], repo, privacy);
+    if (parsed) result.push(parsed);
+    // Logged by position: an OWNER_REPOS name is private and stays out of the logs.
+    else console.warn(`github: skipped repository #${i + 1}`);
   });
   return result;
+}
+
+/**
+ * State of the configured public repositories, in config order, for the public /api/status. A
+ * repository GitHub doesn't return (renamed, empty) or reports private is left out. Throws
+ * GithubError when the request fails.
+ */
+export async function fetchRepos(
+  repos: RepoConfig[],
+  options: GithubOptions = {},
+): Promise<RepoStatus[]> {
+  return (await queryRepos(repos, options, 'publicOnly')).map((repo) => repo.status);
+}
+
+/**
+ * The owner's variant, for api/owner only (behind requireOwner, never cached): the same query,
+ * but private repositories are kept and flagged. Never use it for a public response.
+ */
+export async function fetchOwnerRepos(
+  repos: RepoConfig[],
+  options: GithubOptions = {},
+): Promise<OwnerRepoStatus[]> {
+  return (await queryRepos(repos, options, 'keepPrivate')).map(({ status, isPrivate }) => ({
+    ...status,
+    isPrivate,
+  }));
+}
+
+// GitHub's own rules for owner and repository names, as in src/config/validate.ts, and stricter:
+// a name made only of dots ("." or "..") would change the REST path, so it is refused.
+const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const REPO = /^[A-Za-z0-9._-]{1,100}$/;
+const DOTS = /^\.+$/;
+/** More repositories would make too many Dependabot requests for one function call. */
+export const MAX_OWNER_REPOS = 20;
+
+/**
+ * The repositories listed in OWNER_REPOS (`owner/name,owner/name`), server-side only. An invalid
+ * or duplicate entry is ignored and logged by position, never by value: the names are private.
+ */
+export function parseOwnerRepos(value: string | undefined): RepoConfig[] {
+  const result: RepoConfig[] = [];
+  const seen = new Set<string>();
+  const entries = (value ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  entries.forEach((entry, i) => {
+    const parts = entry.split('/');
+    const [owner, name] = parts as [string, string | undefined];
+    const valid =
+      parts.length === 2 &&
+      name !== undefined &&
+      OWNER.test(owner) &&
+      REPO.test(name) &&
+      !DOTS.test(name);
+    const key = entry.toLowerCase();
+    if (!valid || seen.has(key)) {
+      console.warn(
+        `owner: ignored OWNER_REPOS entry #${i + 1} (${valid ? 'duplicate' : 'invalid'})`,
+      );
+      return;
+    }
+    if (result.length >= MAX_OWNER_REPOS) {
+      console.warn(`owner: ignored OWNER_REPOS entry #${i + 1} (more than ${MAX_OWNER_REPOS})`);
+      return;
+    }
+    seen.add(key);
+    result.push({ owner, name });
+  });
+  return result;
+}
+
+const PACKAGE = /^[\x21-\x7e]{1,214}$/;
+
+/** Open alerts of one repository, or the reason they could not be read. */
+async function repoAlerts(
+  repo: RepoConfig,
+  token: string,
+  options: GithubOptions,
+): Promise<DependabotSummary | OwnerError> {
+  const { signal, done } = signalAfter(options.timeoutMs);
+  let body: unknown;
+  let more = false;
+  try {
+    // Names are validated (config test, parseOwnerRepos) and encoded: they cannot change the path.
+    const url = `${REST}/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/dependabot/alerts?state=open&per_page=100`;
+    const response = await (options.fetch ?? fetch)(url, {
+      headers: {
+        ...headers(token),
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      signal,
+    });
+    // 401/403: no « Dependabot alerts: read » (or alerts turned off); 404: no access to the repo.
+    if ([401, 403, 404].includes(response.status)) return 'forbidden';
+    if (!response.ok) return 'unavailable';
+    more = /rel="next"/.test(response.headers.get('link') ?? '');
+    body = await response.json();
+  } catch {
+    return 'unavailable';
+  } finally {
+    done();
+  }
+  if (!Array.isArray(body)) return 'unavailable';
+
+  const bySeverity = Object.fromEntries(SEVERITIES.map((s) => [s, 0])) as Record<Severity, number>;
+  const packages = new Set<string>();
+  let total = 0;
+  for (const alert of body as unknown[]) {
+    if (!isRecord(alert)) continue;
+    total += 1;
+    const advisory = isRecord(alert.security_advisory) ? alert.security_advisory : null;
+    const severity = advisory?.severity;
+    if ((SEVERITIES as readonly unknown[]).includes(severity))
+      bySeverity[severity as Severity] += 1;
+    const dependency = isRecord(alert.dependency) ? alert.dependency : null;
+    const pkg = isRecord(dependency?.package) ? dependency.package.name : null;
+    if (typeof pkg === 'string' && PACKAGE.test(pkg)) packages.add(pkg);
+  }
+  return {
+    fullName: `${repo.owner}/${repo.name}`,
+    total,
+    ...(more && { more: true }),
+    bySeverity,
+    packages: [...packages].sort().slice(0, MAX_PACKAGES),
+  };
+}
+
+/**
+ * Open Dependabot alerts of each repository, all in parallel, each with its own time limit.
+ * Repositories without alerts are left out. `error` is set when at least one repository could not
+ * be read (`forbidden` wins over `unavailable`: it is the one the owner can fix). Never throws
+ * GitHub's text: without a token, every repository is `unavailable`.
+ */
+export async function fetchDependabotAlerts(
+  repos: RepoConfig[],
+  options: GithubOptions = {},
+): Promise<{ alerts: DependabotSummary[]; error?: OwnerError }> {
+  const token = options.token ?? process.env.GITHUB_TOKEN;
+  if (!token) return repos.length ? { alerts: [], error: 'unavailable' } : { alerts: [] };
+  const results = await Promise.all(repos.map((repo) => repoAlerts(repo, token, options)));
+  const alerts: DependabotSummary[] = [];
+  const errors = new Set<OwnerError>();
+  results.forEach((result, i) => {
+    if (typeof result === 'string') {
+      errors.add(result);
+      console.warn(`github: Dependabot alerts of repository #${i + 1}: ${result}`);
+    } else if (result.total > 0) {
+      alerts.push(result);
+    }
+  });
+  const error = errors.has('forbidden')
+    ? 'forbidden'
+    : errors.has('unavailable')
+      ? 'unavailable'
+      : undefined;
+  return { alerts, ...(error && { error }) };
 }

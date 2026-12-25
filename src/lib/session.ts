@@ -32,10 +32,14 @@ export async function fetchMe(signal?: AbortSignal): Promise<Me | null> {
   }
 }
 
+/** Sent on window after a successful sign-out: private views (OwnerPanel) clear themselves. */
+export const LOGOUT_EVENT = 'owner-logout';
+
 /** True when the server cleared the session cookie. */
 export async function logout(): Promise<boolean> {
   try {
     const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    if (res.ok) window.dispatchEvent(new Event(LOGOUT_EVENT));
     return res.ok;
   } catch {
     return false;
