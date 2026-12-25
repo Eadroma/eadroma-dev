@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>eadroma.dev</title>
+    <meta
+      name="description"
+      content="Chaque site en x.eadroma.dev et l’état de ses dépôts. Each x.eadroma.dev site and the state of its repositories."
+    />
+    <meta name="theme-color" content="#1E1F22" />
+    <script>
+      // Runs before first paint: setting the theme class from React would flash the light theme first.
+      // Its hash is in the CSP of vercel.json (vercel.test.ts checks it): edit both together.
+      var theme;
+      try {
+        theme = localStorage.getItem('eadroma-theme');
+      } catch (e) {}
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.classList.add(theme);
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

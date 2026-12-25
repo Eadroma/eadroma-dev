@@ -1,0 +1,73 @@
+{
+  "checkedAt": "2026-12-24T15:36:00.000Z",
+  "sites": [
+    { "id": "portfolio", "state": "up", "httpStatus": 200, "ms": 184 },
+    { "id": "budget", "state": "soon" },
+    { "id": "pokemmo", "state": "soon" },
+    { "id": "atelier", "state": "soon" },
+    { "id": "dashboard", "state": "soon" },
+    { "id": "al", "state": "soon" },
+    { "id": "agents", "state": "soon" }
+  ],
+  "repos": [
+    {
+      "fullName": "Eadroma/Discord-Portfolio",
+      "ci": "success",
+      "openPrs": 2,
+      "lastCommitAt": "2026-12-24T12:40:00.000Z",
+      "language": { "name": "TypeScript", "color": "#3178c6" },
+      "siteId": "portfolio"
+    },
+    {
+      "fullName": "Eadroma/AL-command-center",
+      "ci": "failure",
+      "openPrs": 1,
+      "lastCommitAt": "2026-12-22T09:15:00.000Z",
+      "language": { "name": "TypeScript", "color": "#3178c6" }
+    },
+    {
+      "fullName": "Eadroma/BudgetPlanner",
+      "ci": "success",
+      "openPrs": 0,
+      "lastCommitAt": "2026-12-18T17:02:00.000Z",
+      "language": { "name": "TypeScript", "color": "#3178c6" },
+      "siteId": "budget"
+    },
+    {
+      "fullName": "Eadroma/google-dashboard",
+      "ci": "pending",
+      "openPrs": 0,
+      "lastCommitAt": "2026-12-15T10:30:00.000Z",
+      "language": { "name": "TypeScript", "color": "#3178c6" }
+    },
+    {
+      "fullName": "Eadroma/pokemmo-box",
+      "ci": "success",
+      "openPrs": 0,
+      "lastCommitAt": "2026-12-20T20:45:00.000Z",
+      "language": { "name": "Vue", "color": "#41b883" },
+      "siteId": "pokemmo"
+    },
+    {
+      "fullName": "Eadroma/Arkan",
+      "ci": "none",
+      "openPrs": 0,
+      "lastCommitAt": "2026-09-24T08:00:00.000Z",
+      "language": { "name": "Rust", "color": "#dea584" }
+    },
+    {
+      "fullName": "Eadroma/eadroma-vault",
+      "ci": "success",
+      "openPrs": 0,
+      "lastCommitAt": "2026-12-12T14:20:00.000Z",
+      "language": { "name": "Rust", "color": "#dea584" }
+    },
+    {
+      "fullName": "Eadroma/RiotAccountManager",
+      "ci": "none",
+      "openPrs": 0,
+      "lastCommitAt": "2025-12-01T11:00:00.000Z",
+      "language": { "name": "Python", "color": "#3572a5" }
+    }
+  ]
+}
