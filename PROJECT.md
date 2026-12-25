@@ -54,17 +54,20 @@ Règle de choix : existant → bibliothèque standard → dépendance déjà ins
 ```
 api/
   status.ts          # public : sites + dépôts publics, cache CDN 5 min
-  owner.ts           # privé : session obligatoire, no-store
+  owner.ts           # privé : session obligatoire (401 avant GitHub), no-store ; alertes Dependabot, dépôts OWNER_REPOS
+  me.ts              # le propriétaire connecté (200) ou 401, no-store
   auth/              # login, callback, logout (Discord OAuth)
   _lib/
     checkSite.ts     # vérification HTTP d'un site (pur hors fetch, testé)
-    github.ts        # client GraphQL/REST GitHub (seul fichier qui lit GITHUB_TOKEN)
+    github.ts        # client GraphQL/REST GitHub (seul fichier qui lit GITHUB_TOKEN) : fetchRepos (public,
+                     # sans dépôt privé), fetchOwnerRepos (privés gardés), fetchDependabotAlerts, parseOwnerRepos
     session.ts       # cookie signé HMAC (SESSION_SECRET)
 src/
   config/            # sites.ts, repos.ts, links.ts ; types.ts et validate.ts (testés par config.test.ts)
-  types/status.ts    # contrat JSON partagé api ↔ front
+  types/status.ts    # contrat JSON de /api/status, partagé api ↔ front
+  types/owner.ts     # contrat JSON de /api/owner (formes seulement, jamais un nom de dépôt)
   fixtures/          # status.json, exemple du contrat (vérifié par status.test.ts)
-  components/        # Header, Summary, SiteCard, RepoTable, OwnerPanel, ...
+  components/        # Header, Summary, SiteCard, RepoTable, OwnerPanel (rendu après un 200 de /api/me), ...
   pages/Home.tsx
   lib/               # fonctions pures (thème, tri des sites, résumé, temps relatif)
   locales/           # fr.json, en.json (mêmes clés, testé)
@@ -72,12 +75,12 @@ vercel.json          # réécriture SPA, CSP et en-têtes, cache /assets/ (véri
 ```
 
 - `src/` n'importe jamais `api/`. `api/` peut importer `src/config` et `src/types`.
-- La liste des dépôts **privés** suivis n'est jamais dans `src/` (elle partirait dans le bundle) : variable `OWNER_REPOS` côté serveur.
+- La liste des dépôts **privés** suivis n'est jamais dans `src/` (elle partirait dans le bundle) : variable `OWNER_REPOS` côté serveur (`owner/name` séparés par des virgules, 20 au plus, entrées invalides ignorées et journalisées sans valeur), lue seulement par `api/owner.ts`.
 
 ## 5. Bonnes pratiques
 
 - Format Prettier, lint `--max-warnings 0`. Pas de texte en dur dans le JSX (i18n), pas de couleur hex dans `className` (jetons).
-- Typage `strict`, pas de `any`. Le contrat `src/types/status.ts` est la seule source de vérité des formes JSON.
+- Typage `strict`, pas de `any`. Les contrats `src/types/status.ts` et `src/types/owner.ts` sont la seule source de vérité des formes JSON.
 - Erreurs : une fonction serverless renvoie un JSON d'erreur générique, jamais le message brut de GitHub ou de Discord ; le détail va dans les logs Vercel, sans jeton.
 - Accessibilité : un état n'est jamais montré par la seule couleur (mot à côté de la pastille), cibles de 44 px, contraste vérifié.
 - Interdits : jeton côté client, `VITE_` sur un secret, URL de site arbitraire (SSRF) : `api/status` ne vérifie que les hôtes de la config.

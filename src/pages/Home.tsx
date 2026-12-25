@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RotateCw, TriangleAlert } from 'lucide-react';
-import { RepoTable, SiteCard, Summary } from '@/components';
-import OwnerPanel from '@/components/OwnerPanel';
+import { OwnerPanel, RepoTable, SiteCard, Summary } from '@/components';
 import { repos as repoConfig } from '@/config/repos';
 import { sites as siteConfig } from '@/config/sites';
 import { sortSites } from '@/lib/sortSites';
