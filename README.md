@@ -104,18 +104,21 @@ All of them are server-only. Set them in the Vercel project settings; for local 
 `.env.example` to `.env` (git-ignored). Never prefix them with `VITE_`. The values below are roles,
 not examples.
 
-| Variable                | Used by                             | Role                                                                               |
-| ----------------------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
-| `GITHUB_TOKEN`          | `api/status`, `api/owner`           | a **fine-grained, read-only** token, limited to the repositories shown (see below) |
-| `DISCORD_CLIENT_ID`     | `api/auth/*`                        | the Discord application used for owner sign-in                                     |
-| `DISCORD_CLIENT_SECRET` | `api/auth/*`                        | that application's secret                                                          |
-| `OWNER_DISCORD_ID`      | `api/auth/*`, `api/me`, `api/owner` | the only Discord user ID that gets a session                                       |
-| `SESSION_SECRET`        | session cookie                      | signs the session cookie (HMAC); at least 32 characters, or sign-in stays off      |
-| `OWNER_REPOS`           | `api/owner`                         | private repositories for the owner view: comma-separated `owner/name`, at most 20  |
+| Variable                | Used by                             | Role                                                                              |
+| ----------------------- | ----------------------------------- | --------------------------------------------------------------------------------- |
+| `GITHUB_TOKEN`          | `api/status`                        | a **fine-grained, read-only** token, limited to the public repositories shown     |
+| `OWNER_GITHUB_TOKEN`    | `api/owner`                         | a second read-only token for the owner view; never replaced by `GITHUB_TOKEN`     |
+| `DISCORD_CLIENT_ID`     | `api/auth/*`                        | the Discord application used for owner sign-in                                    |
+| `DISCORD_CLIENT_SECRET` | `api/auth/*`                        | that application's secret                                                         |
+| `OWNER_DISCORD_ID`      | `api/auth/*`, `api/me`, `api/owner` | the only Discord user ID that gets a session                                      |
+| `SESSION_SECRET`        | session cookie                      | signs the session cookie (HMAC); at least 32 characters, or sign-in stays off     |
+| `OWNER_REPOS`           | `api/owner`                         | private repositories for the owner view: comma-separated `owner/name`, at most 20 |
 
-`GITHUB_TOKEN` should be a fine-grained personal access token with **read-only** repository
-permissions (Metadata, Contents, Pull requests, Checks, Commit statuses, Dependabot alerts), scoped
-to the repositories in `src/config/repos.ts` and `OWNER_REPOS`, and nothing else. The app never
+Both are fine-grained personal access tokens with **read-only** repository permissions.
+`GITHUB_TOKEN` is scoped to the public repositories in `src/config/repos.ts`, with no private
+permission. `OWNER_GITHUB_TOKEN` is scoped to every public repository in `src/config/repos.ts` and every
+`OWNER_REPOS` repository, since alerts are read on all of them (Metadata, Dependabot alerts, Pull requests, Commit statuses); without
+it, the owner view reports GitHub as unavailable. See `docs/DEPLOY.md`, step 2. The app never
 writes to GitHub.
 
 If any Discord or session variable is missing, sign-in is simply turned off; the public page keeps

@@ -138,6 +138,59 @@ describe('GET /api/owner', () => {
     ]);
   });
 
+  describe('with the real GitHub client', () => {
+    // GitHub itself is faked; the token comes from the environment, as in production.
+    const github = vi.fn((input: string | URL | Request) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      return Promise.resolve(
+        Response.json(url.endsWith('/graphql') ? { data: {} } : [], { status: 200 }),
+      );
+    });
+    beforeEach(async () => {
+      const actual = await vi.importActual<typeof import('./_lib/github')>('./_lib/github');
+      fetchDependabotAlerts.mockImplementation(actual.fetchDependabotAlerts);
+      fetchOwnerRepos.mockImplementation(actual.fetchOwnerRepos);
+      vi.stubGlobal('fetch', github);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      github.mockClear();
+    });
+
+    it('sends OWNER_GITHUB_TOKEN, never GITHUB_TOKEN, on both private calls', async () => {
+      vi.stubEnv('GITHUB_TOKEN', 'public-token');
+      vi.stubEnv('OWNER_GITHUB_TOKEN', 'owner-token');
+      expect((await call(await ownerCookie())).status).toBe(200);
+      const calls = github.mock.calls as unknown as [string, RequestInit][];
+      const urls = calls.map(([url]) => url);
+      expect(urls.some((url) => url.endsWith('/graphql'))).toBe(true);
+      expect(urls.some((url) => url.includes('/dependabot/alerts'))).toBe(true);
+      for (const [, init] of calls) {
+        expect((init.headers as Record<string, string>).Authorization).toBe('bearer owner-token');
+      }
+    });
+
+    it('answers unavailable without OWNER_GITHUB_TOKEN, even with GITHUB_TOKEN set', async () => {
+      vi.stubEnv('GITHUB_TOKEN', 'public-token');
+      vi.stubEnv('OWNER_GITHUB_TOKEN', undefined);
+      const res = await call(await ownerCookie());
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('private, no-store');
+      const body = await res.json();
+      expect(body).toEqual({
+        checkedAt: expect.any(String),
+        alerts: [],
+        alertsError: 'unavailable',
+        repos: [],
+        reposError: 'unavailable',
+      });
+      expect(JSON.stringify(body)).not.toMatch(/TOKEN/);
+      expect(github).not.toHaveBeenCalled();
+    });
+  });
+
   it('passes on short error codes, never GitHub’s text', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fetchDependabotAlerts.mockResolvedValue({ alerts: [], error: 'forbidden' });

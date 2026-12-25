@@ -366,7 +366,8 @@ describe('fetchDependabotAlerts', () => {
   });
 
   it('never calls GitHub without a token', async () => {
-    vi.stubEnv('GITHUB_TOKEN', '');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubEnv('OWNER_GITHUB_TOKEN', '');
     const fetch = answer([]);
     expect(await fetchDependabotAlerts(repos, { fetch })).toEqual({
       alerts: [],
@@ -432,16 +433,57 @@ describe('sortAlerts', () => {
 });
 
 describe('ownerToken', () => {
-  it('is GITHUB_TOKEN today, and both private calls use it', async () => {
-    vi.stubEnv('GITHUB_TOKEN', 'env-token');
-    expect(ownerToken()).toBe('env-token');
+  const auth = (mock: ReturnType<typeof answer>) => {
+    const [, init] = mock.mock.calls[0] as unknown as [string, RequestInit];
+    return (init.headers as Record<string, string>).Authorization;
+  };
+
+  it('is OWNER_GITHUB_TOKEN, and both private calls use it', async () => {
+    vi.stubEnv('GITHUB_TOKEN', 'public-token');
+    vi.stubEnv('OWNER_GITHUB_TOKEN', 'owner-token');
+    expect(ownerToken()).toBe('owner-token');
+    vi.stubEnv('OWNER_GITHUB_TOKEN', ' owner-token\n');
+    expect(ownerToken()).toBe('owner-token');
     const graphql = answer({ data: { r0: node('SUCCESS') } });
     await fetchOwnerRepos(repos.slice(0, 1), { fetch: graphql });
     const rest = answer([]);
     await fetchDependabotAlerts(repos.slice(0, 1), { fetch: rest });
-    for (const mock of [graphql, rest]) {
-      const [, init] = mock.mock.calls[0] as unknown as [string, RequestInit];
-      expect((init.headers as Record<string, string>).Authorization).toBe('bearer env-token');
+    expect(auth(graphql)).toBe('bearer owner-token');
+    expect(auth(rest)).toBe('bearer owner-token');
+  });
+
+  it('never falls back on GITHUB_TOKEN: missing, empty or spaces, no private call reaches GitHub', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubEnv('GITHUB_TOKEN', 'public-token');
+    for (const value of [undefined, '', '  \n ']) {
+      vi.stubEnv('OWNER_GITHUB_TOKEN', value);
+      expect(ownerToken()).toBeUndefined();
+      const fetch = answer({ data: { r0: node('SUCCESS') } });
+      await expect(fetchOwnerRepos(repos.slice(0, 1), { fetch })).rejects.toBeInstanceOf(
+        GithubError,
+      );
+      expect(await fetchDependabotAlerts(repos.slice(0, 1), { fetch })).toEqual({
+        alerts: [],
+        error: 'unavailable',
+      });
+      expect(fetch).not.toHaveBeenCalled();
     }
+    // The log names the variable, never a value.
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('public-token');
+  });
+
+  it('is never used by the public fetchRepos (/api/status)', async () => {
+    vi.stubEnv('OWNER_GITHUB_TOKEN', 'owner-token');
+    vi.stubEnv('GITHUB_TOKEN', 'public-token');
+    const fetch = answer({ data: { r0: node('SUCCESS') } });
+    await fetchRepos(repos.slice(0, 1), { fetch });
+    expect(auth(fetch)).toBe('bearer public-token');
+
+    vi.stubEnv('GITHUB_TOKEN', '');
+    const unused = answer({ data: { r0: node('SUCCESS') } });
+    await expect(fetchRepos(repos.slice(0, 1), { fetch: unused })).rejects.toBeInstanceOf(
+      GithubError,
+    );
+    expect(unused).not.toHaveBeenCalled();
   });
 });
