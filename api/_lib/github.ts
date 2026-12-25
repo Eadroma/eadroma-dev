@@ -23,6 +23,7 @@ export interface GithubOptions {
 }
 
 const FIELDS = `
+  isPrivate
   primaryLanguage { name color }
   pullRequests(states: OPEN) { totalCount }
   defaultBranchRef {
@@ -66,9 +67,12 @@ export function ciState(state: unknown): CiState {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-/** One repository node, or null when it is missing or not shaped as asked (logged, skipped). */
+/**
+ * One repository node, or null when it is missing, private or not shaped as asked (logged,
+ * skipped): the response is public and cached, so a repository made private never shows.
+ */
 function parseRepo(node: unknown, repo: RepoConfig): RepoStatus | null {
-  if (!isRecord(node)) return null;
+  if (!isRecord(node) || node.isPrivate !== false) return null;
   const target = isRecord(node.defaultBranchRef) ? node.defaultBranchRef.target : null;
   if (!isRecord(target) || typeof target.committedDate !== 'string') return null;
   const prs = isRecord(node.pullRequests) ? node.pullRequests.totalCount : null;
@@ -91,7 +95,7 @@ function parseRepo(node: unknown, repo: RepoConfig): RepoStatus | null {
 
 /**
  * State of the configured public repositories, in config order. A repository GitHub doesn't
- * return (renamed, private, empty) is left out. Throws GithubError when the request fails.
+ * return (renamed, empty) or reports private is left out. Throws GithubError when the request fails.
  */
 export async function fetchRepos(
   repos: RepoConfig[],

@@ -17,9 +17,15 @@ export interface CheckOptions {
 }
 
 /**
- * HEAD (GET when the server answers 405) to https://<host>/. Follows at most one redirect, and
- * only to https on the same host: a redirect elsewhere is never requested (no SSRF) and counts
- * as `down` with the code received. Never throws.
+ * HEAD (GET when the server answers 405) to https://<host>/, 5 s in all. Never throws.
+ *
+ * Redirects (the first answer is a 3xx):
+ * - to https on the same host and port: followed once;
+ * - to another host, scheme or port: never requested (no SSRF); the site answers, it just sends
+ *   elsewhere, so `up` or `slow` with the 3xx as `httpStatus`;
+ * - without a usable Location header: `down` with the code received;
+ * - another 3xx after the followed one, whatever its target: `down` with that code (too many
+ *   redirects, or a loop), never requested.
  */
 export async function checkSite(host: string, options: CheckOptions = {}): Promise<SiteCheck> {
   const doFetch = options.fetch ?? fetch;
@@ -49,17 +55,23 @@ export async function checkSite(host: string, options: CheckOptions = {}): Promi
     return get;
   };
 
+  const result = (httpStatus: number, forced?: 'down'): SiteCheck => {
+    const ms = elapsed(start, now);
+    if (forced ?? (httpStatus < 200 || httpStatus >= 400)) return { state: 'down', httpStatus, ms };
+    return { state: ms > SLOW_MS ? 'slow' : 'up', httpStatus, ms };
+  };
+
   try {
     let response = await request(url);
-    if (response.status >= 300 && response.status < 400) {
+    if (isRedirect(response.status)) {
       const next = redirectTarget(response, url);
-      if (!next) return { state: 'down', httpStatus: response.status, ms: elapsed(start, now) };
-      response = await request(next);
+      if (next === null) return result(response.status, 'down');
+      if (next !== 'elsewhere') {
+        response = await request(next);
+        if (isRedirect(response.status)) return result(response.status, 'down');
+      }
     }
-    const ms = elapsed(start, now);
-    const httpStatus = response.status;
-    if (httpStatus < 200 || httpStatus >= 400) return { state: 'down', httpStatus, ms };
-    return { state: ms > SLOW_MS ? 'slow' : 'up', httpStatus, ms };
+    return result(response.status);
   } catch {
     // Timeout or network error: nothing answered.
     return { state: 'down' };
@@ -68,13 +80,18 @@ export async function checkSite(host: string, options: CheckOptions = {}): Promi
   }
 }
 
-/** The redirect's target when it stays on https and on the same host, else null. */
-function redirectTarget(response: Response, from: URL): URL | null {
+const isRedirect = (status: number) => status >= 300 && status < 400;
+
+/**
+ * The redirect's target when it stays on https and on the same host and port; `elsewhere` when
+ * it leaves them (never requested); null without a usable Location header.
+ */
+function redirectTarget(response: Response, from: URL): URL | 'elsewhere' | null {
   const location = response.headers.get('location');
   if (!location) return null;
   try {
     const next = new URL(location, from);
-    return next.protocol === 'https:' && next.host === from.host ? next : null;
+    return next.protocol === 'https:' && next.host === from.host ? next : 'elsewhere';
   } catch {
     return null;
   }

@@ -11,6 +11,7 @@ const repos: RepoConfig[] = [
 const token = 'test-token';
 
 const node = (rollup: string | null, extra: Record<string, unknown> = {}) => ({
+  isPrivate: false,
   primaryLanguage: { name: 'TypeScript', color: '#3178c6' },
   pullRequests: { totalCount: 2 },
   defaultBranchRef: {
@@ -114,6 +115,13 @@ describe('fetchRepos', () => {
     });
     const result = await fetchRepos(repos, { fetch, token });
     expect(result.map((r) => [r.fullName, r.ci])).toEqual([['Eadroma/Arkan', 'failure']]);
+  });
+
+  it('leaves out a repository GitHub reports as private', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const fetch = answer({ data: { r0: node('SUCCESS', { isPrivate: true }), r1: node(null) } });
+    const result = await fetchRepos(repos, { fetch, token });
+    expect(result.map((r) => r.fullName)).toEqual(['Eadroma/Arkan']);
   });
 });
 

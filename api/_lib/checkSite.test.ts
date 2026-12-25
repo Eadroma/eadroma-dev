@@ -79,14 +79,45 @@ describe('checkSite', () => {
     ]);
   });
 
-  it('follows at most one redirect', async () => {
+  it('is down on a second redirect on the same host, never requested', async () => {
     const fetch = fakeFetch(
       { status: 301, location: 'https://portfolio.eadroma.dev/a' },
-      { status: 302, location: 'https://portfolio.eadroma.dev/b' },
+      { status: 301, location: 'https://portfolio.eadroma.dev/b' },
     );
     const result = await checkSite('portfolio.eadroma.dev', { fetch, now: clock(0, 50) });
-    expect(result).toEqual({ state: 'up', httpStatus: 302, ms: 50 });
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({ state: 'down', httpStatus: 301, ms: 50 });
+    expect(calls(fetch)).toEqual([
+      ['https://portfolio.eadroma.dev/', 'HEAD'],
+      ['https://portfolio.eadroma.dev/a', 'HEAD'],
+    ]);
+  });
+
+  it('is down on a second redirect to another domain, only the first one followed', async () => {
+    const fetch = fakeFetch(
+      { status: 301, location: '/a' },
+      { status: 302, location: 'https://evil.example.com/' },
+    );
+    const result = await checkSite('portfolio.eadroma.dev', { fetch, now: clock(0, 50) });
+    expect(result).toEqual({ state: 'down', httpStatus: 302, ms: 50 });
+    expect(calls(fetch)).toEqual([
+      ['https://portfolio.eadroma.dev/', 'HEAD'],
+      ['https://portfolio.eadroma.dev/a', 'HEAD'],
+    ]);
+  });
+
+  it('is down when the GET fallback after a followed redirect redirects again', async () => {
+    const fetch = fakeFetch(
+      { status: 308, location: '/a' },
+      { status: 405 },
+      { status: 301, location: '/b' },
+    );
+    const result = await checkSite('portfolio.eadroma.dev', { fetch, now: clock(0, 50) });
+    expect(result).toEqual({ state: 'down', httpStatus: 301, ms: 50 });
+    expect(calls(fetch)).toEqual([
+      ['https://portfolio.eadroma.dev/', 'HEAD'],
+      ['https://portfolio.eadroma.dev/a', 'HEAD'],
+      ['https://portfolio.eadroma.dev/a', 'GET'],
+    ]);
   });
 
   it.each([
@@ -97,17 +128,29 @@ describe('checkSite', () => {
     'http://portfolio.eadroma.dev/',
     'https://portfolio.eadroma.dev:8443/',
     'http://169.254.169.254/latest/meta-data/',
-  ])('never requests a redirect to another host or scheme: %s', async (location) => {
-    const fetch = fakeFetch({ status: 302, location });
-    const result = await checkSite('portfolio.eadroma.dev', { fetch, now: clock(0, 40) });
-    expect(result).toEqual({ state: 'down', httpStatus: 302, ms: 40 });
-    expect(calls(fetch)).toEqual([['https://portfolio.eadroma.dev/', 'HEAD']]);
+  ])(
+    'never requests a redirect to another host, scheme or port, and reports its 3xx: %s',
+    async (location) => {
+      const fetch = fakeFetch({ status: 302, location });
+      const result = await checkSite('portfolio.eadroma.dev', { fetch, now: clock(0, 40) });
+      expect(result).toEqual({ state: 'up', httpStatus: 302, ms: 40 });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(calls(fetch)).toEqual([['https://portfolio.eadroma.dev/', 'HEAD']]);
+    },
+  );
+
+  it('is slow on an unfollowed redirect after more than 1 s', async () => {
+    const fetch = fakeFetch({ status: 301, location: 'https://evil.example.com/' });
+    const result = await checkSite('portfolio.eadroma.dev', { fetch, now: clock(0, 1200) });
+    expect(result).toEqual({ state: 'slow', httpStatus: 301, ms: 1200 });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('is down on a redirect without a location', async () => {
+  it('is down with the code received on a redirect without a location', async () => {
     const fetch = fakeFetch({ status: 302 });
     const result = await checkSite('portfolio.eadroma.dev', { fetch, now: clock(0, 40) });
     expect(result).toEqual({ state: 'down', httpStatus: 302, ms: 40 });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to GET on a 405', async () => {
@@ -128,4 +171,10 @@ describe('checkSite', () => {
       expect(fetch).not.toHaveBeenCalled();
     },
   );
+
+  it('is down without any request for a host with a port', async () => {
+    const fetch = fakeFetch({ status: 200 });
+    expect(await checkSite('a.eadroma.dev:8443', { fetch })).toEqual({ state: 'down' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
