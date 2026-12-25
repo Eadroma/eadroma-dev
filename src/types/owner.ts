@@ -39,7 +39,10 @@ export interface OwnerRepoStatus extends RepoStatus {
 export interface OwnerResponse {
   /** ISO 8601 time GitHub was asked. */
   checkedAt: string;
-  /** Repositories with open alerts, in config order (public config first, then OWNER_REPOS). */
+  /**
+   * Repositories with open alerts, most serious first: worst severity, then number of alerts,
+   * then config order (public config first, then OWNER_REPOS).
+   */
   alerts: DependabotSummary[];
   /** Set when the alerts of at least one repository could not be read: `alerts` is partial. */
   alertsError?: OwnerError;

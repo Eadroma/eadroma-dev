@@ -26,7 +26,7 @@ export class GithubError extends Error {
 
 export interface GithubOptions {
   fetch?: typeof fetch;
-  /** Defaults to process.env.GITHUB_TOKEN, read nowhere else. */
+  /** Defaults to GITHUB_TOKEN (public calls) or ownerToken() (private calls); read nowhere else. */
   token?: string;
   timeoutMs?: number;
 }
@@ -125,13 +125,20 @@ const headers = (token: string) => ({
   'User-Agent': 'eadroma-dev',
 });
 
+/**
+ * The token of every private call (fetchOwnerRepos, fetchDependabotAlerts), chosen here only.
+ * Today the same GITHUB_TOKEN as the public calls; a separate owner token would change this
+ * function and the docs, nothing else.
+ */
+export const ownerToken = (): string | undefined => process.env.GITHUB_TOKEN;
+
 async function queryRepos(
   repos: RepoConfig[],
   options: GithubOptions,
+  token: string | undefined,
   privacy: Privacy,
 ): Promise<{ status: RepoStatus; isPrivate: boolean }[]> {
-  const token = options.token ?? process.env.GITHUB_TOKEN;
-  if (!token) throw new GithubError('GITHUB_TOKEN is not set');
+  if (!token) throw new GithubError('GitHub token is not set');
   if (repos.length === 0) return [];
 
   const { signal, done } = signalAfter(options.timeoutMs);
@@ -173,7 +180,8 @@ export async function fetchRepos(
   repos: RepoConfig[],
   options: GithubOptions = {},
 ): Promise<RepoStatus[]> {
-  return (await queryRepos(repos, options, 'publicOnly')).map((repo) => repo.status);
+  const token = options.token ?? process.env.GITHUB_TOKEN;
+  return (await queryRepos(repos, options, token, 'publicOnly')).map((repo) => repo.status);
 }
 
 /**
@@ -184,7 +192,8 @@ export async function fetchOwnerRepos(
   repos: RepoConfig[],
   options: GithubOptions = {},
 ): Promise<OwnerRepoStatus[]> {
-  return (await queryRepos(repos, options, 'keepPrivate')).map(({ status, isPrivate }) => ({
+  const token = options.token ?? ownerToken();
+  return (await queryRepos(repos, options, token, 'keepPrivate')).map(({ status, isPrivate }) => ({
     ...status,
     isPrivate,
   }));
@@ -294,7 +303,7 @@ async function repoAlerts(
 
 /**
  * Open Dependabot alerts of each repository, all in parallel, each with its own time limit.
- * Repositories without alerts are left out. `error` is set when at least one repository could not
+ * Repositories without alerts are left out; the rest is sorted by sortAlerts. `error` is set when at least one repository could not
  * be read (`forbidden` wins over `unavailable`: it is the one the owner can fix). Never throws
  * GitHub's text: without a token, every repository is `unavailable`.
  */
@@ -302,7 +311,7 @@ export async function fetchDependabotAlerts(
   repos: RepoConfig[],
   options: GithubOptions = {},
 ): Promise<{ alerts: DependabotSummary[]; error?: OwnerError }> {
-  const token = options.token ?? process.env.GITHUB_TOKEN;
+  const token = options.token ?? ownerToken();
   if (!token) return repos.length ? { alerts: [], error: 'unavailable' } : { alerts: [] };
   const results = await Promise.all(repos.map((repo) => repoAlerts(repo, token, options)));
   const alerts: DependabotSummary[] = [];
@@ -320,5 +329,24 @@ export async function fetchDependabotAlerts(
     : errors.has('unavailable')
       ? 'unavailable'
       : undefined;
-  return { alerts, ...(error && { error }) };
+  return { alerts: sortAlerts(alerts), ...(error && { error }) };
 }
+
+/** Index of the most serious severity with an alert (0 = critical), SEVERITIES.length if none. */
+const worst = (alert: DependabotSummary) => {
+  const i = SEVERITIES.findIndex((s) => alert.bySeverity[s] > 0);
+  return i === -1 ? SEVERITIES.length : i;
+};
+
+/**
+ * Most serious first: by the worst severity (critical, high, medium, low), then by the number of
+ * alerts, then in the given (config) order. Returns a new array.
+ */
+export const sortAlerts = (alerts: DependabotSummary[]): DependabotSummary[] =>
+  alerts
+    .map((alert, index) => ({ alert, index }))
+    .sort(
+      (a, b) =>
+        worst(a.alert) - worst(b.alert) || b.alert.total - a.alert.total || a.index - b.index,
+    )
+    .map(({ alert }) => alert);

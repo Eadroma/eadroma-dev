@@ -60,7 +60,8 @@ api/
   _lib/
     checkSite.ts     # vérification HTTP d'un site (pur hors fetch, testé)
     github.ts        # client GraphQL/REST GitHub (seul fichier qui lit GITHUB_TOKEN) : fetchRepos (public,
-                     # sans dépôt privé), fetchOwnerRepos (privés gardés), fetchDependabotAlerts, parseOwnerRepos
+                     # sans dépôt privé), fetchOwnerRepos (privés gardés), fetchDependabotAlerts, parseOwnerRepos ;
+                     # ownerToken() choisit seul le jeton des appels privés
     session.ts       # cookie signé HMAC (SESSION_SECRET)
 src/
   config/            # sites.ts, repos.ts, links.ts ; types.ts et validate.ts (testés par config.test.ts)

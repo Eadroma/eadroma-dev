@@ -8,7 +8,9 @@ import {
   fetchRepos,
   GithubError,
   MAX_OWNER_REPOS,
+  ownerToken,
   parseOwnerRepos,
+  sortAlerts,
 } from './github';
 
 const repos: RepoConfig[] = [
@@ -323,5 +325,66 @@ describe('fetchDependabotAlerts', () => {
     expect(alerts[0]?.packages).toEqual(['ok-pkg', 'x']);
     expect(alerts[0]?.total).toBe(3);
     expect(alerts[0]?.bySeverity.low).toBe(2);
+  });
+});
+
+describe('sortAlerts', () => {
+  const summary = (name: string, bySeverity: Partial<Record<string, number>>, total: number) => ({
+    fullName: `example/${name}`,
+    total,
+    bySeverity: { critical: 0, high: 0, medium: 0, low: 0, ...bySeverity },
+    packages: [],
+  });
+
+  it('puts the worst severity first, then the most alerts, then config order', () => {
+    const list = [
+      summary('low-many', { low: 9 }, 9),
+      summary('medium', { medium: 1 }, 1),
+      summary('high-1', { high: 1 }, 1),
+      summary('critical', { critical: 1, low: 1 }, 2),
+      summary('high-3', { high: 1, low: 2 }, 3),
+      summary('high-1-bis', { high: 1 }, 1),
+      summary('none', {}, 2),
+    ];
+    expect(sortAlerts(list).map((a) => a.fullName.split('/')[1])).toEqual([
+      'critical',
+      'high-3',
+      'high-1',
+      'high-1-bis',
+      'medium',
+      'low-many',
+      'none',
+    ]);
+    // A new array: the input keeps its order.
+    expect(list[0]?.fullName).toBe('example/low-many');
+  });
+
+  it('is applied by fetchDependabotAlerts', async () => {
+    const fetch = vi.fn((input: string | URL | Request) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      const severity = url.includes('/Arkan/') ? 'critical' : 'low';
+      return Promise.resolve(
+        Response.json([
+          { dependency: { package: { name: 'x' } }, security_advisory: { severity } },
+        ]),
+      );
+    });
+    const { alerts } = await fetchDependabotAlerts(repos, { fetch, token });
+    expect(alerts.map((a) => a.fullName)).toEqual(['Eadroma/Arkan', 'Eadroma/Discord-Portfolio']);
+  });
+});
+
+describe('ownerToken', () => {
+  it('is GITHUB_TOKEN today, and both private calls use it', async () => {
+    vi.stubEnv('GITHUB_TOKEN', 'env-token');
+    expect(ownerToken()).toBe('env-token');
+    const graphql = answer({ data: { r0: node('SUCCESS') } });
+    await fetchOwnerRepos(repos.slice(0, 1), { fetch: graphql });
+    const rest = answer([]);
+    await fetchDependabotAlerts(repos.slice(0, 1), { fetch: rest });
+    for (const mock of [graphql, rest]) {
+      const [, init] = mock.mock.calls[0] as unknown as [string, RequestInit];
+      expect((init.headers as Record<string, string>).Authorization).toBe('bearer env-token');
+    }
   });
 });

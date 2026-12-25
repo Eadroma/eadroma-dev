@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TriangleAlert } from 'lucide-react';
+import { RotateCw, TriangleAlert } from 'lucide-react';
 import { fetchMe, LOGOUT_EVENT } from '@/lib/session';
 import { formatExact, formatRelative } from '@/lib/relativeTime';
 import {
@@ -9,6 +9,7 @@ import {
   type DependabotSummary,
   type OwnerRepoStatus,
   type OwnerResponse,
+  type Severity,
 } from '@/types/owner';
 import { CI_STATES, type CiState } from '@/types/status';
 
@@ -89,12 +90,29 @@ const ciDots: Record<CiState, string> = {
   none: 'bg-soon',
 };
 
+// The CI dot tokens, for the worst severity of a repository: the word stays next to it.
+const severityDots: Record<Severity, string> = {
+  critical: 'bg-destructive',
+  high: 'bg-destructive',
+  medium: 'bg-idle',
+  low: 'bg-soon',
+};
+
+const worstDot = (alert: DependabotSummary) => {
+  const worst = SEVERITIES.find((s) => alert.bySeverity[s] > 0);
+  return worst ? severityDots[worst] : 'bg-soon';
+};
+
 const focus = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring';
-// As in mockup A: name, state, detail side by side; at 360 px one under the other, so a long
-// name keeps its width.
+// As in mockup A: name, state, detail side by side, the names on a fixed 16rem from lg; at
+// 360 px one under the other, so a long name keeps its width.
 const row =
-  'grid grid-cols-1 items-center gap-y-0.5 border-t border-border pb-2.5 text-sm sm:grid-cols-[minmax(0,1.6fr)_1fr_1fr] sm:gap-3 sm:py-1';
+  'grid grid-cols-1 items-center gap-y-0.5 border-t border-border pb-2.5 text-sm sm:grid-cols-[minmax(0,1.6fr)_1fr_1fr] sm:gap-3 sm:py-1 lg:grid-cols-[16rem_minmax(0,1.4fr)_minmax(0,1fr)]';
 const detail = 'text-muted-foreground max-sm:text-[13px]';
+const dot = 'size-2.5 shrink-0 rounded-full';
+const groupTitle = 'mt-3 mb-1 text-xs font-semibold text-muted-foreground uppercase';
+const empty =
+  'flex min-h-11 items-center border-t border-border py-2 text-sm text-muted-foreground';
 const repoLink = `inline-flex min-h-11 max-w-full items-center justify-self-start rounded-md font-semibold [overflow-wrap:anywhere] hover:underline ${focus}`;
 
 /** One short line for a missing part: a word and an icon, never only a color. */
@@ -114,6 +132,9 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
   const { t, i18n } = useTranslation();
   const lng = i18n.resolvedLanguage ?? 'en';
   const [load, setLoad] = useState<Load>({ kind: 'hidden' });
+  // Bumped by « Réessayer »: runs the effect again (a new /api/me, then /api/owner).
+  const [attempt, setAttempt] = useState(0);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -154,7 +175,13 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
       window.removeEventListener(LOGOUT_EVENT, onLogout);
       controller.abort();
     };
-  }, []);
+  }, [attempt]);
+
+  // The button removes itself: focus waits on the title, as on the home page's retry.
+  const retry = () => {
+    titleRef.current?.focus();
+    setAttempt((n) => n + 1);
+  };
 
   if (load.kind === 'hidden') return null;
 
@@ -177,7 +204,12 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
       aria-busy={load.kind === 'loading'}
       className="mt-8 rounded-[10px] border-2 border-primary bg-card p-4"
     >
-      <h2 id="owner-title" className="mb-2 flex flex-wrap items-center gap-2 text-lg font-bold">
+      <h2
+        id="owner-title"
+        ref={titleRef}
+        tabIndex={-1}
+        className="mb-2 flex flex-wrap items-center gap-2 text-lg font-bold outline-none"
+      >
         {t('owner.title')}
         <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
           {t('owner.onlyYou')}
@@ -191,15 +223,30 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
       )}
 
       {load.kind === 'error' && (
-        <div role="status">
-          <Notice>{t('owner.error')}</Notice>
+        <div role="status" className="border-t border-border">
+          <p className="flex min-h-11 items-center gap-2 py-2 text-sm font-semibold text-idle-text">
+            <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+            {t('owner.error')}
+          </p>
+          {/* The home page's retry button, same look and same word. */}
+          <button
+            type="button"
+            onClick={retry}
+            className={`mb-1 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary-hover ${focus}`}
+          >
+            <RotateCw aria-hidden="true" className="size-4" />
+            {t('home.error.retry')}
+          </button>
         </div>
       )}
 
       {data && (
         <>
+          <h3 id="owner-alerts" className={groupTitle}>
+            {t('owner.alertsLabel')}
+          </h3>
           {data.alerts.length > 0 && (
-            <ul aria-label={t('owner.alertsLabel')}>
+            <ul aria-labelledby="owner-alerts">
               {data.alerts.map((alert) => (
                 <li key={alert.fullName} className={row}>
                   <a
@@ -208,13 +255,19 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
                   >
                     {alert.fullName.split('/')[1]}
                   </a>
-                  <span>
-                    {alert.more
-                      ? t('owner.alertsMore', { count: alert.total })
-                      : t('owner.alerts', { count: alert.total })}
-                    {severities(alert)}
+                  <span className="flex items-baseline gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={`${dot} mt-1.5 self-start ${worstDot(alert)}`}
+                    />
+                    <span>
+                      {alert.more
+                        ? t('owner.alertsMore', { count: alert.total })
+                        : t('owner.alerts', { count: alert.total })}
+                      {severities(alert)}
+                    </span>
                   </span>
-                  <span className={`${detail} [overflow-wrap:anywhere]`}>
+                  <span className={`${detail} font-mono text-[13px] [overflow-wrap:anywhere]`}>
                     {alert.packages.length > 0 && (
                       <>
                         <span className="sr-only">{t('owner.packages')} </span>
@@ -233,15 +286,14 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
                 : t('owner.alertsUnavailable')}
             </Notice>
           ) : (
-            data.alerts.length === 0 && (
-              <p className="flex min-h-11 items-center border-t border-border py-2 text-sm text-muted-foreground">
-                {t('owner.noAlerts')}
-              </p>
-            )
+            data.alerts.length === 0 && <p className={empty}>{t('owner.noAlerts')}</p>
           )}
 
+          <h3 id="owner-repos" className={groupTitle}>
+            {t('owner.reposLabel')}
+          </h3>
           {data.repos.length > 0 && (
-            <ul aria-label={t('owner.reposLabel')}>
+            <ul aria-labelledby="owner-repos">
               {data.repos.map((repo) => {
                 const commit = new Date(repo.lastCommitAt);
                 return (
@@ -256,10 +308,7 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
                       {repo.isPrivate ? t('owner.private') : t('owner.public')}
                       <span aria-hidden="true">·</span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span
-                          aria-hidden="true"
-                          className={`size-2.5 shrink-0 rounded-full ${ciDots[repo.ci]}`}
-                        />
+                        <span aria-hidden="true" className={`${dot} ${ciDots[repo.ci]}`} />
                         {t(`home.repos.state.${repo.ci}`)}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -278,11 +327,7 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
           {data.reposError ? (
             <Notice>{t('owner.reposUnavailable')}</Notice>
           ) : (
-            data.repos.length === 0 && (
-              <p className="flex min-h-11 items-center border-t border-border py-2 text-sm text-muted-foreground">
-                {t('owner.noRepos')}
-              </p>
-            )
+            data.repos.length === 0 && <p className={empty}>{t('owner.noRepos')}</p>
           )}
         </>
       )}

@@ -120,6 +120,59 @@ describe('OwnerPanel', () => {
     expect(text()).toContain('il y a 1 h');
   });
 
+  it('shows two titled groups, alerts then tracked private repositories', async () => {
+    await render(server(() => json(ME)));
+    const groups = [...container.querySelectorAll('h3')].map((h) => h.textContent);
+    expect(groups).toEqual(['Alertes Dependabot', 'Dépôts privés suivis']);
+    const lists = [...container.querySelectorAll('ul')];
+    expect(lists.map((ul) => ul.getAttribute('aria-labelledby'))).toEqual([
+      'owner-alerts',
+      'owner-repos',
+    ]);
+    expect(lists.map((ul) => ul.querySelectorAll('li').length)).toEqual([2, 1]);
+  });
+
+  it('puts a dot of the worst severity before each alert, the words next to it', async () => {
+    const alert = (bySeverity: Record<string, number>, name: string) => ({
+      ...owner.alerts[0],
+      fullName: `example/${name}`,
+      total: 1,
+      bySeverity: { critical: 0, high: 0, medium: 0, low: 0, ...bySeverity },
+    });
+    const answer = {
+      ...owner,
+      alerts: [
+        alert({ critical: 1 }, 'a'),
+        alert({ high: 1, low: 1 }, 'b'),
+        alert({ medium: 1 }, 'c'),
+        alert({ low: 1 }, 'd'),
+      ],
+    };
+    await render(
+      server(
+        () => json(ME),
+        () => json(answer),
+      ),
+    );
+    const dots = [...container.querySelectorAll('ul')[0].querySelectorAll('li')].map(
+      (li) => li.querySelector('span[aria-hidden="true"]')?.className ?? '',
+    );
+    expect(dots.map((c) => c.match(/bg-(destructive|idle|soon)/)?.[0])).toEqual([
+      'bg-destructive',
+      'bg-destructive',
+      'bg-idle',
+      'bg-soon',
+    ]);
+    expect(text()).toContain('1 critique');
+    expect(text()).toContain('1 moyenne');
+  });
+
+  it('shows the packages in the monospace font', async () => {
+    await render(server(() => json(ME)));
+    const pkg = [...container.querySelectorAll('.font-mono')].map((el) => el.textContent);
+    expect(pkg).toContain('Paquets touchés : undici, vite');
+  });
+
   it('builds github.com links from the names, never takes a URL from the answer', async () => {
     const odd = {
       ...owner,
@@ -177,7 +230,7 @@ describe('OwnerPanel', () => {
         () => json({ ...owner, alerts: [], repos: [] }),
       ),
     );
-    expect(text()).toContain('Aucune alerte Dependabot ouverte.');
+    expect(text()).toContain('Aucune alerte ouverte.');
     expect(text()).toContain('Aucun dépôt privé suivi.');
     // No empty list for a screen reader to announce.
     expect(container.querySelectorAll('ul')).toHaveLength(0);
@@ -193,6 +246,28 @@ describe('OwnerPanel', () => {
     expect(text()).toContain('Vue propriétaire indisponible pour le moment.');
     expect(text()).not.toContain('Bad credentials');
     expect(text()).not.toContain('internal');
+  });
+
+  it('retries from the error line, focus on the title meanwhile', async () => {
+    let fail = true;
+    const fetchMock = server(
+      () => json(ME),
+      () => (fail ? json({ error: 'internal' }, 500) : json(owner)),
+    );
+    await render(fetchMock);
+    const button = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Réessayer',
+    );
+    expect(button).toBeDefined();
+    fail = false;
+    await act(async () => {
+      button?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(calls(fetchMock, '/api/owner')).toHaveLength(2);
+    expect(text()).toContain('private-watch');
+    expect(container.querySelector('button')).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('h2'));
   });
 
   it('hides itself when /api/owner says the session ended', async () => {
