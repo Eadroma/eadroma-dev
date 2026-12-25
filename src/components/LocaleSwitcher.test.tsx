@@ -38,12 +38,22 @@ afterEach(() => {
   });
   container.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.resetModules();
   window.localStorage.clear();
 });
 
 const button = () => container.querySelector<HTMLButtonElement>('header button');
 const homeLabel = () => container.querySelector('a[href="/"]')?.getAttribute('aria-label');
+
+/** Runs i18n.ts again, as a page load does, with these browser languages. */
+async function reload(languages: string[]) {
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue(languages[0] ?? '');
+  vi.resetModules();
+  const { default: reloaded } = await act(async () => import('@/i18n'));
+  return reloaded;
+}
 
 async function click() {
   await act(async () => {
@@ -88,5 +98,30 @@ describe('LocaleSwitcher', () => {
     const { default: reloaded } = await act(async () => import('@/i18n'));
     expect(reloaded.resolvedLanguage).toBe('fr');
     expect(document.documentElement.lang).toBe('fr');
+  });
+
+  it('keeps the focus on the button', async () => {
+    button()?.focus();
+    await click();
+    expect(document.activeElement).toBe(button());
+    expect(button()?.textContent).toBe('EN');
+  });
+
+  it('gives English to a browser in neither language, despite <html lang="fr">', async () => {
+    window.localStorage.clear();
+    document.documentElement.lang = 'fr';
+    const reloaded = await reload(['de-DE']);
+    expect(reloaded.resolvedLanguage).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('follows a French browser when nothing is stored', async () => {
+    window.localStorage.clear();
+    expect((await reload(['fr-FR', 'en'])).resolvedLanguage).toBe('fr');
+  });
+
+  it.each(['de', ''])('falls back to the browser when %j is stored', async (stored) => {
+    window.localStorage.setItem(KEY, stored);
+    expect((await reload(['fr-CA'])).resolvedLanguage).toBe('fr');
   });
 });
