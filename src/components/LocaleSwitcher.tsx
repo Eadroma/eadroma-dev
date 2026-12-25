@@ -23,7 +23,7 @@ const LocaleSwitcher: React.FC = () => {
       })}
       className="flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-sm font-semibold text-secondary-foreground hover:bg-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <Globe2 aria-hidden="true" className="size-4 text-primary" />
+      <Globe2 aria-hidden="true" className="hidden size-4 text-primary sm:block" />
       <span>{next.toUpperCase()}</span>
     </button>
   );

@@ -17,7 +17,7 @@ const Header: React.FC = () => {
 
   return (
     <header className="border-b border-border">
-      <div className="mx-auto flex max-w-[70rem] items-center gap-2 px-3 py-2 sm:gap-3 sm:px-6">
+      <div className="mx-auto flex max-w-[70rem] items-center gap-1 px-3 py-2 sm:gap-3 sm:px-6">
         <a
           href="/"
           aria-label={t('header.home')}
