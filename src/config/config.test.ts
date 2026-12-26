@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { repos } from './repos';
 import { sites } from './sites';
@@ -33,6 +35,22 @@ describe('src/config', () => {
       ['al', 'soon'],
       ['agents', 'soon'],
     ]);
+  });
+
+  it('gives an icon to the portfolio and PokeMMO only, the pixel art pixelated', () => {
+    expect(sites.filter((s) => s.icon).map((s) => [s.id, s.icon])).toEqual([
+      ['portfolio', { src: '/site-icons/portfolio/icon.png' }],
+      ['pokemmo', { src: '/site-icons/pokemmo/favicon.svg', pixelated: true }],
+    ]);
+  });
+
+  it('has a file in public/ for every icon', () => {
+    for (const s of sites) {
+      if (s.icon)
+        expect(
+          existsSync(fileURLToPath(new URL(`../../public${s.icon.src}`, import.meta.url))),
+        ).toBe(true);
+    }
   });
 
   it('lists the 8 public repositories of the mockup', () => {
@@ -108,6 +126,33 @@ describe('validateSites', () => {
     expect(errors).toEqual([
       'portfolio: description needs fr and en',
       'portfolio: state must be live or soon',
+    ]);
+  });
+
+  it.each(['/site-icons/portfolio/icon.png', '/site-icons/portfolio/favicon.svg'])(
+    'accepts the icon %s',
+    (src) => {
+      expect(validateSites([site({ icon: { src } })])).toEqual([]);
+    },
+  );
+
+  it.each([
+    'https://portfolio.eadroma.dev/icon.png',
+    '//evil.example/icon.png',
+    'data:image/svg+xml,<svg/>',
+    'site-icons/portfolio/icon.png',
+    '/icon.png',
+    '/site-icons/pokemmo/favicon.svg',
+    '/site-icons/portfolio/../pokemmo/favicon.svg',
+    '/site-icons/portfolio/sub/icon.png',
+    '/site-icons/portfolio/icon.png?v=1',
+    '/site-icons/portfolio/icon.gif',
+    '/site-icons/portfolio/icon.PNG',
+    '/site-icons/portfolio/icon.png\n',
+    '',
+  ])('rejects the icon %s', (src) => {
+    expect(validateSites([site({ icon: { src } })])).toEqual([
+      'portfolio: icon must be /site-icons/portfolio/<name>.png or .svg',
     ]);
   });
 

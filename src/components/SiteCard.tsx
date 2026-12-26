@@ -53,15 +53,28 @@ const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false }) => {
       }`}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span
-          aria-hidden="true"
-          className={`grid size-10 shrink-0 place-items-center rounded-xl font-bold ${
-            soon ? 'bg-secondary text-muted-foreground' : 'text-primary-foreground'
-          }`}
-          style={soon ? undefined : { backgroundColor: config.color }}
-        >
-          {config.name.charAt(0)}
-        </span>
+        {config.icon ? (
+          // The name is written next to it: the icon is decorative.
+          <img
+            src={config.icon.src}
+            alt=""
+            width={40}
+            height={40}
+            className={`size-10 shrink-0 rounded-xl object-contain ${
+              config.icon.pixelated ? '[image-rendering:pixelated]' : ''
+            }`}
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className={`grid size-10 shrink-0 place-items-center rounded-xl font-bold ${
+              soon ? 'bg-secondary text-muted-foreground' : 'text-primary-foreground'
+            }`}
+            style={soon ? undefined : { backgroundColor: config.color }}
+          >
+            {config.name.charAt(0)}
+          </span>
+        )}
         <div className="min-w-0">
           <h3 className="text-base leading-tight font-bold">{config.name}</h3>
           <p className="font-mono text-[13px] break-words text-muted-foreground">
