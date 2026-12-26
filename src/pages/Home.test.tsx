@@ -407,6 +407,21 @@ describe('Home, availability bars', () => {
     expect(rows()).toEqual([]);
   });
 
+  it.each(['2026-13-45', '2026-02-30'])(
+    'hides the rows, without an error, when a day is %s',
+    async (bad) => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      await render(
+        byUrl(() => json({ ...history(), days: [...days.slice(0, 15), bad, ...days.slice(16)] })),
+      );
+      await settle();
+      expect(rows()).toEqual([]);
+      expect(cards().length).toBeGreaterThan(0);
+      expect(errors).not.toHaveBeenCalled();
+      errors.mockRestore();
+    },
+  );
+
   it('shows no row when the history is stale or fails', async () => {
     for (const answer of [() => json(history({ stale: true })), () => json({}, 500)]) {
       act(() => root.render(null));

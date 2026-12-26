@@ -74,6 +74,21 @@ describe('parseHistory', () => {
     expect(parseHistory({ days: [...days.slice(1), '12/26/2026'], sites: [] })).toBeNull();
   });
 
+  it.each(['2026-13-45', '2026-02-30', '2026-00-10', '2025-02-29'])(
+    'rejects %s, shaped like a day but not one',
+    (bad) => {
+      expect(parseHistory({ days: [...days.slice(1), bad], sites: [] })).toBeNull();
+    },
+  );
+
+  it('accepts 29 Feb. in a leap year', () => {
+    const leap = Array.from({ length: 30 }, (_, i) =>
+      new Date(Date.UTC(2028, 1, 1 + i)).toISOString().slice(0, 10),
+    );
+    expect(leap).toContain('2028-02-29');
+    expect(parseHistory({ days: leap, sites: [] })?.days).toEqual(leap);
+  });
+
   it('gives null for an answer that is not a history', () => {
     for (const body of [null, 'x', { days: [], sites: [] }, { days, sites: {} }, { error: 'x' }])
       expect(parseHistory(body)).toBeNull();

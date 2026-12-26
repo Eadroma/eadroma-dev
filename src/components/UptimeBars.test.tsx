@@ -30,9 +30,9 @@ const days = Array.from({ length: 30 }, (_, i) =>
   new Date(Date.UTC(2026, 10, 27 + i)).toISOString().slice(0, 10),
 );
 
-function render(daily: (number | null)[]) {
+function render(daily: (number | null)[], on: readonly string[] = days) {
   act(() => {
-    root.render(<UptimeBars days={days} daily={daily} />);
+    root.render(<UptimeBars days={on} daily={daily} />);
   });
 }
 
@@ -136,9 +136,37 @@ describe('UptimeBars', () => {
   });
 
   it('dates the days in UTC, whatever the visitor’s time zone', () => {
-    // 12 Dec. 00:00 UTC is still 11 Dec. west of UTC: the sentence must keep the 12th.
-    render(data({ 15: 50 }));
-    expect(label()).toContain('(12 déc.)');
+    // 12 Dec. 00:00 UTC is still 11 Dec. in New York: the sentence must keep the 12th.
+    const zone = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      expect(new Date('2026-12-12T00:00:00Z').getDate()).toBe(11);
+      expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('America/New_York');
+      render(data({ 15: 50 }));
+      expect(days[15]).toBe('2026-12-12');
+      expect(label()).toContain('(12 déc.)');
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
+  it('dates days under 95 % across two years, 31 Dec. and 1 Jan.', async () => {
+    // 3 Dec. 2026 to 1 Jan. 2027: index 28 is 31 Dec., index 29 is 1 Jan.
+    const yearEnd = Array.from({ length: 30 }, (_, i) =>
+      new Date(Date.UTC(2026, 11, 3 + i)).toISOString().slice(0, 10),
+    );
+    render(data({ 28: 80, 29: 90 }), yearEnd);
+    expect(label()).toBe(
+      '30 derniers jours : 28 jours à 99,5 % ou plus, 2 jours sous 95 % (31 déc. et 1 janv.)',
+    );
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    render(data({ 28: 80, 29: 90 }), yearEnd);
+    expect(label()).toBe(
+      'Last 30 days: 28 days at 99.5% or more, 2 days under 95% (Dec 31 and Jan 1)',
+    );
   });
 
   it('says « il y a 29 jours » on the left: the oldest bar, today being the last of 30', async () => {

@@ -31,6 +31,13 @@ export interface UptimeHistory {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** A real UTC day written YYYY-MM-DD: 2026-13-45 or 2026-02-30 would make Intl throw later. */
+function isDay(day: unknown): day is string {
+  if (typeof day !== 'string' || !DAY.test(day)) return false;
+  const date = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day;
+}
+
 /**
  * The daily availability of each site from GET /api/history, by `SiteConfig.id`. Null when the
  * answer is not a history, or has any `stale` other than absent or false (true, or an off-contract
@@ -43,7 +50,7 @@ export function parseHistory(body: unknown): UptimeHistory | null {
   const { days, sites, stale } = body as Partial<Record<keyof HistoryResponse, unknown>>;
   if (stale !== undefined && stale !== false) return null;
   if (!Array.isArray(days) || days.length !== HISTORY_DAYS || !Array.isArray(sites)) return null;
-  if (!(days as unknown[]).every((day) => typeof day === 'string' && DAY.test(day))) return null;
+  if (!(days as unknown[]).every(isDay)) return null;
   const result = new Map<string, (number | null)[]>();
   for (const site of sites as unknown[]) {
     if (typeof site !== 'object' || site === null) continue;
