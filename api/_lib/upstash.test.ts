@@ -189,6 +189,62 @@ describe('readOutages', () => {
     });
   });
 
+  it('still reads the other site when one answers WRONGTYPE', async () => {
+    const fetch = answer([
+      { error: 'WRONGTYPE Operation against a key holding the wrong kind of value' },
+      { result: [outage('2026-12-21T08:00:00Z', '2026-12-21T08:10:00Z')] },
+    ]);
+    expect(await readOutages(['portfolio', 'pokemmo'], { fetch, url, token })).toEqual({
+      outages: [
+        { siteId: 'pokemmo', start: '2026-12-21T08:00:00.000Z', end: '2026-12-21T08:10:00.000Z' },
+      ],
+      partial: true,
+    });
+  });
+
+  it('accepts a full ISO date with an offset, and gives it back in UTC', async () => {
+    const fetch = answer([
+      { result: [outage('2026-12-20T11:00:00+01:00', '2026-12-20T11:30:00.500+01:00')] },
+    ]);
+    const { outages } = await readOutages(['portfolio'], { fetch, url, token });
+    expect(outages).toEqual([
+      { siteId: 'portfolio', start: '2026-12-20T10:00:00.000Z', end: '2026-12-20T10:30:00.500Z' },
+    ]);
+  });
+
+  it('rejects a bare date, a date without a zone and formats that are not ISO', async () => {
+    const valid = '2026-12-20T10:00:00Z';
+    for (const bad of [
+      '2026-12-20',
+      '2026-12-20T09:00:00',
+      '2026-12-20T09:00Z',
+      '2026-12-20 09:00:00Z',
+      'Dec 20 2026',
+      'Sun, 20 Dec 2026 09:00:00 GMT',
+      '1798290000000',
+    ]) {
+      const fetch = answer([{ result: [outage(bad, valid), outage('2026-12-20T09:00:00Z', bad)] }]);
+      expect((await readOutages(['portfolio'], { fetch, url, token })).outages).toEqual([]);
+    }
+  });
+
+  it('keeps an entry of 200 characters and rejects one of 201', async () => {
+    // A valid outage padded with an extra field, so only the length differs.
+    const padded = (length: number) => {
+      const base = JSON.stringify({
+        start: '2026-12-20T10:00:00Z',
+        end: '2026-12-20T10:05:00Z',
+        pad: '',
+      });
+      const entry = base.replace('"pad":""', `"pad":"${'x'.repeat(length - base.length)}"`);
+      expect(entry).toHaveLength(length);
+      return entry;
+    };
+    const fetch = answer([{ result: [padded(200), padded(201)] }]);
+    const { outages } = await readOutages(['portfolio'], { fetch, url, token });
+    expect(outages).toHaveLength(1);
+  });
+
   it('throws a generic UpstashError on HTTP 500, without the token', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(() =>
       Promise.resolve(new Response(`bad ${token}`, { status: 500 })),

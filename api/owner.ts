@@ -22,12 +22,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * The outages that ended within the last OUTAGE_DAYS days (an outage that started earlier and
  * ended inside the window is kept), most recent start first; equal starts by site config order.
+ * The same site and start logged twice is one outage: the entry that ends last is kept.
  */
 export function recentOutages(list: StoredOutage[], now: Date): Outage[] {
   const since = now.getTime() - OUTAGE_DAYS * DAY_MS;
   const order = new Map(sites.map((site, i) => [site.id, i]));
-  return list
-    .filter((outage) => Date.parse(outage.end) >= since)
+  // Starts are normalized ISO strings (parseOutage), so equal instants are equal keys.
+  const unique = new Map<string, StoredOutage>();
+  for (const outage of list) {
+    if (Date.parse(outage.end) < since) continue;
+    const key = `${outage.siteId}\n${outage.start}`;
+    const seen = unique.get(key);
+    if (!seen || Date.parse(outage.end) > Date.parse(seen.end)) unique.set(key, outage);
+  }
+  return [...unique.values()]
     .sort(
       (a, b) =>
         Date.parse(b.start) - Date.parse(a.start) ||

@@ -146,7 +146,9 @@ const MINUTE = 60_000;
 
 /**
  * An outage's length as i18n parts, largest unit first, two units at most: « 2 h 5 min »,
- * « 1 jour 3 h », « 12 min »; under a minute, « moins d’une minute ».
+ * « 1 jour 3 h », « 12 min »; under a minute, « moins d’une minute ». On purpose, past a day the
+ * minutes are dropped and a zero hour is not said: 24 h 05 reads « 1 jour ». The exact start and
+ * end are on the same line.
  */
 function durationParts(ms: number): { key: string; count?: number }[] {
   const minutes = Math.floor(ms / MINUTE);
