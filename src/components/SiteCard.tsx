@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight } from 'lucide-react';
 import type { SiteView, SiteViewState } from '@/lib/sortSites';
@@ -39,6 +39,9 @@ const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false }) => {
   const { t, i18n } = useTranslation();
   const { config, state } = site;
   const soon = state === 'soon';
+  // A missing file falls back to the letter: Vercel answers index.html, so the image breaks.
+  const [failedIcon, setFailedIcon] = useState<string>();
+  const icon = config.icon && config.icon.src !== failedIcon ? config.icon : undefined;
   const details = [
     site.httpStatus,
     site.ms === undefined ? undefined : formatMs(site.ms, i18n.resolvedLanguage ?? 'en'),
@@ -53,15 +56,37 @@ const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false }) => {
       }`}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span
-          aria-hidden="true"
-          className={`grid size-10 shrink-0 place-items-center rounded-xl font-bold ${
-            soon ? 'bg-secondary text-muted-foreground' : 'text-primary-foreground'
-          }`}
-          style={soon ? undefined : { backgroundColor: config.color }}
-        >
-          {config.name.charAt(0)}
-        </span>
+        {icon ? (
+          // White under the icon in both themes: a gray drawing on a transparent background
+          // vanishes on the dark card. Pixel art keeps its own tile.
+          <span
+            className={`size-10 shrink-0 overflow-hidden rounded-xl ${icon.pixelated ? '' : 'bg-white'}`}
+          >
+            {/* The name is written next to it: the icon is decorative. */}
+            <img
+              src={icon.src}
+              alt=""
+              width={40}
+              height={40}
+              onError={() => {
+                setFailedIcon(icon.src);
+              }}
+              className={`size-full ${
+                icon.pixelated ? 'object-contain [image-rendering:pixelated]' : 'object-cover'
+              } ${soon ? 'grayscale' : ''}`}
+            />
+          </span>
+        ) : (
+          <span
+            aria-hidden="true"
+            className={`grid size-10 shrink-0 place-items-center rounded-xl font-bold ${
+              soon ? 'bg-secondary text-muted-foreground' : 'text-primary-foreground'
+            }`}
+            style={soon ? undefined : { backgroundColor: config.color }}
+          >
+            {config.name.charAt(0)}
+          </span>
+        )}
         <div className="min-w-0">
           <h3 className="text-base leading-tight font-bold">{config.name}</h3>
           <p className="font-mono text-[13px] break-words text-muted-foreground">

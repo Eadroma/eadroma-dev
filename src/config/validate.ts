@@ -12,6 +12,8 @@ const HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.eadroma\.dev$/;
 export const EXTERNAL_HOSTS: readonly string[] = ['pokemmo-box.pages.dev'];
 const COLOR = /^#[0-9a-f]{6}$/i;
 const ID = /^[a-z0-9-]+$/;
+// A local file in the site's own folder of public/site-icons: no URL, no "..", no query.
+const ICON = /^\/site-icons\/([a-z0-9-]+)\/[a-z0-9-]+\.(?:png|svg)$/;
 // GitHub's own rules for owner and repository names.
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const REPO = /^[A-Za-z0-9._-]{1,100}$/;
@@ -37,6 +39,8 @@ export function validateSites(sites: SiteConfig[]): string[] {
       errors.push(`${site.id}: description needs fr and en`);
     if ((site.state as string) !== 'live' && (site.state as string) !== 'soon')
       errors.push(`${site.id}: state must be live or soon`);
+    if (site.icon !== undefined && ICON.exec(site.icon.src)?.[1] !== site.id)
+      errors.push(`${site.id}: icon must be /site-icons/${site.id}/<name>.png or .svg`);
   }
   return errors;
 }

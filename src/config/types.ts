@@ -20,6 +20,18 @@ export interface SiteConfig {
   /** The site's own color, `#rrggbb`: a data color, rendered through `style`. */
   color: string;
   state: SiteConfigState;
+  /** The site's own favicon, shown on its card instead of the letter. None: the letter. */
+  icon?: SiteIcon;
+}
+
+export interface SiteIcon {
+  /**
+   * Copy of the icon served by this site, `/site-icons/<id>/<file>.png|svg` under public/: never an
+   * external URL (the CSP allows img-src 'self' only). config.test.ts checks the file exists.
+   */
+  src: string;
+  /** Pixel art: scaled with `image-rendering: pixelated` so it stays sharp. */
+  pixelated?: boolean;
 }
 
 export interface RepoConfig {

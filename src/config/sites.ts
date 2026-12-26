@@ -12,6 +12,7 @@ export const sites: SiteConfig[] = [
     description: { fr: 'Profil, projets et contact.', en: 'Profile, projects and contact.' },
     color: '#5865f2',
     state: 'live',
+    icon: { src: '/site-icons/portfolio/icon.png' },
   },
   {
     id: 'budget',
@@ -34,6 +35,7 @@ export const sites: SiteConfig[] = [
     },
     color: '#f23f43',
     state: 'live',
+    icon: { src: '/site-icons/pokemmo/favicon.svg', pixelated: true },
   },
   {
     id: 'atelier',
