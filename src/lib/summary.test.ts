@@ -17,7 +17,12 @@ const config: SiteConfig[] = names.map((name, i) => ({
 const views = (...states: SiteState[]) =>
   sortSites(
     config,
-    states.map((state, i) => ({ id: config[i].id, state })),
+    states.map((state, i) => ({
+      id: config[i].id,
+      name: config[i].name,
+      host: config[i].host,
+      state,
+    })),
   );
 const repo = (ci: RepoStatus['ci']): RepoStatus => ({
   fullName: 'Eadroma/x',

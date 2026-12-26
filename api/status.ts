@@ -8,9 +8,14 @@ import { fetchRepos, GithubError } from './_lib/github.js';
 /** Shared by everyone through the CDN: never anything private in this response. */
 export const CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=600';
 
+/** What every site entry carries from the config: only fields that are already public. */
+function siteIdentity(site: SiteConfig): Pick<SiteStatus, 'id' | 'name' | 'host'> {
+  return { id: site.id, name: site.name, host: site.host };
+}
+
 async function siteStatus(site: SiteConfig): Promise<SiteStatus> {
-  if (site.state === 'soon') return { id: site.id, state: 'soon' };
-  return { id: site.id, ...(await checkSite(site.host)) };
+  if (site.state === 'soon') return { ...siteIdentity(site), state: 'soon' };
+  return { ...siteIdentity(site), ...(await checkSite(site.host)) };
 }
 
 async function repoStatuses(): Promise<RepoStatus[] | null> {
@@ -42,7 +47,7 @@ export async function GET(): Promise<Response> {
     checkedAt,
     ...(repoList === null && { stale: true }),
     sites: settled.map((result, i) =>
-      result.status === 'fulfilled' ? result.value : { id: sites[i].id, state: 'down' },
+      result.status === 'fulfilled' ? result.value : { ...siteIdentity(sites[i]), state: 'down' },
     ),
     repos: repoList ?? [],
   };

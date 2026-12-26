@@ -16,12 +16,12 @@ const config = [site('a'), site('b'), site('c'), site('d', 'soon'), site('e'), s
 describe('sortSites', () => {
   it('puts down first, then slow, up and soon, config order within', () => {
     const views = sortSites(config, [
-      { id: 'a', state: 'up', httpStatus: 200, ms: 100 },
-      { id: 'b', state: 'slow', httpStatus: 200, ms: 1500 },
-      { id: 'c', state: 'down', httpStatus: 503, ms: 80 },
-      { id: 'd', state: 'soon' },
-      { id: 'e', state: 'down' },
-      { id: 'f', state: 'up', httpStatus: 200, ms: 90 },
+      { id: 'a', name: 'a', host: 'a.eadroma.dev', state: 'up', httpStatus: 200, ms: 100 },
+      { id: 'b', name: 'b', host: 'b.eadroma.dev', state: 'slow', httpStatus: 200, ms: 1500 },
+      { id: 'c', name: 'c', host: 'c.eadroma.dev', state: 'down', httpStatus: 503, ms: 80 },
+      { id: 'd', name: 'd', host: 'd.eadroma.dev', state: 'soon' },
+      { id: 'e', name: 'e', host: 'e.eadroma.dev', state: 'down' },
+      { id: 'f', name: 'f', host: 'f.eadroma.dev', state: 'up', httpStatus: 200, ms: 90 },
     ]);
     expect(views.map((v) => [v.config.id, v.state])).toEqual([
       ['c', 'down'],
@@ -35,7 +35,7 @@ describe('sortSites', () => {
   });
 
   it('keeps every configured site, unknown when the API says nothing', () => {
-    const views = sortSites(config, [{ id: 'b', state: 'up' }]);
+    const views = sortSites(config, [{ id: 'b', name: 'b', host: 'b.eadroma.dev', state: 'up' }]);
     expect(views.map((v) => [v.config.id, v.state])).toEqual([
       ['b', 'up'],
       ['a', 'unknown'],
@@ -47,8 +47,11 @@ describe('sortSites', () => {
   });
 
   it('ignores a site the config does not list', () => {
-    expect(sortSites([site('a')], [{ id: 'evil', state: 'down' }]).map((v) => v.config.id)).toEqual(
-      ['a'],
-    );
+    expect(
+      sortSites(
+        [site('a')],
+        [{ id: 'evil', name: 'evil', host: 'evil.eadroma.dev', state: 'down' }],
+      ).map((v) => v.config.id),
+    ).toEqual(['a']);
   });
 });
