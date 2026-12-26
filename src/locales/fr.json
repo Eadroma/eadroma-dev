@@ -37,6 +37,23 @@
         "down": "Hors ligne",
         "soon": "Bientôt",
         "unknown": "Non vérifié"
+      },
+      "uptime": {
+        "label": "{{days}} derniers jours : {{parts}}",
+        "up_one": "{{count}} jour à 99,5 % ou plus",
+        "up_other": "{{count}} jours à 99,5 % ou plus",
+        "mid_one": "{{count}} jour entre 95 et 99,5 %",
+        "mid_other": "{{count}} jours entre 95 et 99,5 %",
+        "low_one": "{{count}} jour sous 95 %",
+        "low_other": "{{count}} jours sous 95 %",
+        "lowDated_one": "{{count}} jour sous 95 % ({{dates}})",
+        "lowDated_other": "{{count}} jours sous 95 % ({{dates}})",
+        "none_one": "{{count}} jour sans donnée",
+        "none_other": "{{count}} jours sans donnée",
+        "start_one": "il y a {{count}} jour",
+        "start_other": "il y a {{count}} jours",
+        "end": "aujourd’hui",
+        "and": "et"
       }
     },
     "repos": {

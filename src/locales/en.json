@@ -37,6 +37,23 @@
         "down": "Offline",
         "soon": "Soon",
         "unknown": "Not checked"
+      },
+      "uptime": {
+        "label": "Last {{days}} days: {{parts}}",
+        "up_one": "{{count}} day at 99.5% or more",
+        "up_other": "{{count}} days at 99.5% or more",
+        "mid_one": "{{count}} day between 95 and 99.5%",
+        "mid_other": "{{count}} days between 95 and 99.5%",
+        "low_one": "{{count}} day under 95%",
+        "low_other": "{{count}} days under 95%",
+        "lowDated_one": "{{count}} day under 95% ({{dates}})",
+        "lowDated_other": "{{count}} days under 95% ({{dates}})",
+        "none_one": "{{count}} day without data",
+        "none_other": "{{count}} days without data",
+        "start_one": "{{count}} day ago",
+        "start_other": "{{count}} days ago",
+        "end": "today",
+        "and": "and"
       }
     },
     "repos": {

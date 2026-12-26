@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight } from 'lucide-react';
 import type { SiteView, SiteViewState } from '@/lib/sortSites';
+import UptimeBars from './UptimeBars';
 
 interface SiteCardProps {
   site: SiteView;
   /** The check has not answered yet: a gray block stands where the state goes. */
   loading?: boolean;
+  /** 30 days of availability from /api/history; absent when stale, failed or not yet read. */
+  uptime?: { days: readonly string[]; daily: readonly (number | null)[] };
 }
 
 const stateDots: Record<SiteViewState, string> = {
@@ -35,7 +38,7 @@ function breakableHost(host: string): React.ReactNode[] {
     .flatMap((part, index) => (index === 0 ? [part] : [<wbr key={index} />, `.${part}`]));
 }
 
-const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false }) => {
+const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false, uptime }) => {
   const { t, i18n } = useTranslation();
   const { config, state } = site;
   const soon = state === 'soon';
@@ -117,6 +120,7 @@ const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false }) => {
           )}
         </p>
       )}
+      {!soon && !loading && uptime && <UptimeBars days={uptime.days} daily={uptime.daily} />}
       {!soon && (
         // The ::after covers the whole card, so the card is one big target with one name.
         <a

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
@@ -327,5 +327,108 @@ describe('Home, owner view', () => {
     });
     const titles = [...container.querySelectorAll('h2')].map((h) => h.id);
     expect(titles).toEqual(['sites-title', 'repos-title', 'owner-title']);
+  });
+});
+
+describe('Home, availability bars', () => {
+  const days = Array.from({ length: 30 }, (_, i) =>
+    new Date(Date.UTC(2026, 10, 25 + i)).toISOString().slice(0, 10),
+  );
+  const history = (extra: Record<string, unknown> = {}) => ({
+    days,
+    sites: [
+      { id: 'portfolio', daily: Array<number>(30).fill(100) },
+      { id: 'pokemmo', daily: Array<null>(30).fill(null) },
+    ],
+    ...extra,
+  });
+  const byUrl = (historyAnswer: () => Promise<Response>) =>
+    vi.fn((url: string) =>
+      url === '/api/history'
+        ? historyAnswer()
+        : url === '/api/status'
+          ? json(fixture)
+          : json({}, 404),
+    );
+  const rows = () =>
+    cards()
+      .filter((card) => card.querySelector('[role="img"]'))
+      .map(cardName);
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+  it('reads /api/history once and shows the row on a card with data only', async () => {
+    const fetchMock = byUrl(() => json(history()));
+    await render(fetchMock);
+    await settle();
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/history')).toHaveLength(1);
+    // PokeMMO has only null: no row.
+    expect(rows()).toEqual(['Portfolio']);
+  });
+
+  it('ignores a history answer that arrives after its effect was cleaned up', async () => {
+    // StrictMode runs the effect twice: the first request is aborted, the second one wins. The
+    // first answer comes last and would show bars; the second says stale. Without the aborted
+    // check, the late answer would overwrite the newer one. (After a real unmount React 19 drops
+    // setState silently, so this replay is where the check shows.)
+    let releaseFirst: (response: Response) => void = () => undefined;
+    let historyCalls = 0;
+    const fetchMock = vi.fn((url: string) => {
+      if (url === '/api/status') return json(fixture);
+      if (url !== '/api/history') return json({}, 404);
+      historyCalls += 1;
+      if (historyCalls === 1)
+        return new Promise<Response>((resolve) => {
+          releaseFirst = resolve;
+        });
+      return json(history({ stale: true }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <Home />
+        </StrictMode>,
+      );
+      await Promise.resolve();
+    });
+    await settle();
+    expect(historyCalls).toBe(2);
+    await act(async () => {
+      releaseFirst(
+        new Response(JSON.stringify(history()), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(rows()).toEqual([]);
+  });
+
+  it.each(['2026-13-45', '2026-02-30'])(
+    'hides the rows, without an error, when a day is %s',
+    async (bad) => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      await render(
+        byUrl(() => json({ ...history(), days: [...days.slice(0, 15), bad, ...days.slice(16)] })),
+      );
+      await settle();
+      expect(rows()).toEqual([]);
+      expect(cards().length).toBeGreaterThan(0);
+      expect(errors).not.toHaveBeenCalled();
+      errors.mockRestore();
+    },
+  );
+
+  it('shows no row when the history is stale or fails', async () => {
+    for (const answer of [() => json(history({ stale: true })), () => json({}, 500)]) {
+      act(() => root.render(null));
+      await render(byUrl(answer));
+      await settle();
+      expect(rows()).toEqual([]);
+      expect(cards().length).toBeGreaterThan(0);
+    }
   });
 });
