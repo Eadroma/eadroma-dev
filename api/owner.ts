@@ -1,6 +1,13 @@
 import { repos as publicRepos } from '../src/config/repos.js';
+import { sites } from '../src/config/sites.js';
 import type { RepoConfig } from '../src/config/types.js';
-import type { OwnerError, OwnerRepoStatus, OwnerResponse } from '../src/types/owner.js';
+import {
+  OUTAGE_DAYS,
+  type Outage,
+  type OwnerError,
+  type OwnerRepoStatus,
+  type OwnerResponse,
+} from '../src/types/owner.js';
 import {
   fetchDependabotAlerts,
   fetchOwnerRepos,
@@ -8,6 +15,48 @@ import {
   parseOwnerRepos,
 } from './_lib/github.js';
 import { json, requireOwner } from './_lib/session.js';
+import { readOutages, UpstashError, upstashConfigured, type StoredOutage } from './_lib/upstash.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The outages that ended within the last OUTAGE_DAYS days (an outage that started earlier and
+ * ended inside the window is kept), most recent start first; equal starts by site config order.
+ */
+export function recentOutages(list: StoredOutage[], now: Date): Outage[] {
+  const since = now.getTime() - OUTAGE_DAYS * DAY_MS;
+  const order = new Map(sites.map((site, i) => [site.id, i]));
+  return list
+    .filter((outage) => Date.parse(outage.end) >= since)
+    .sort(
+      (a, b) =>
+        Date.parse(b.start) - Date.parse(a.start) ||
+        (order.get(a.siteId) ?? 0) - (order.get(b.siteId) ?? 0),
+    )
+    .map(({ siteId, start, end }) => ({ siteId, start, end }));
+}
+
+/** The outage log of the live sites, read-only; a generic code when it cannot be read. */
+async function ownerOutages(now: Date): Promise<{ outages: Outage[]; error?: OwnerError }> {
+  if (!upstashConfigured()) {
+    console.warn('upstash: outage log is not configured');
+    return { outages: [], error: 'unavailable' };
+  }
+  try {
+    const live = sites.filter((site) => site.state === 'live').map((site) => site.id);
+    const { outages, partial } = await readOutages(live);
+    const recent = recentOutages(outages, now);
+    return partial ? { outages: recent, error: 'unavailable' } : { outages: recent };
+  } catch (error) {
+    // UpstashError messages are generic; anything else is reduced to its name.
+    console.error(
+      error instanceof UpstashError
+        ? error.message
+        : `upstash: ${error instanceof Error ? error.name : 'unknown error'}`,
+    );
+    return { outages: [], error: 'unavailable' };
+  }
+}
 
 /** The public config, then OWNER_REPOS, without the same repository twice. */
 function alertRepos(ownerRepos: RepoConfig[]): RepoConfig[] {
@@ -39,8 +88,9 @@ async function ownerRepoStatuses(
 }
 
 /**
- * GET /api/owner: Dependabot alerts and the OWNER_REPOS repositories, for the signed-in owner
- * only. requireOwner answers 401 before anything reaches GitHub. Every answer, errors included,
+ * GET /api/owner: Dependabot alerts, the OWNER_REPOS repositories and the outage log of the last
+ * 30 days, for the signed-in owner only. requireOwner answers 401 before anything reaches GitHub
+ * or Upstash. Every answer, errors included,
  * goes through json(): `Cache-Control: private, no-store`.
  */
 export async function GET(request: Request): Promise<Response> {
@@ -48,10 +98,12 @@ export async function GET(request: Request): Promise<Response> {
   if (session instanceof Response) return session;
   try {
     const ownerRepos = parseOwnerRepos(process.env.OWNER_REPOS);
-    const checkedAt = new Date().toISOString();
-    const [alerts, repos] = await Promise.all([
+    const now = new Date();
+    const checkedAt = now.toISOString();
+    const [alerts, repos, outages] = await Promise.all([
       fetchDependabotAlerts(alertRepos(ownerRepos)),
       ownerRepoStatuses(ownerRepos),
+      ownerOutages(now),
     ]);
     const body: OwnerResponse = {
       checkedAt,
@@ -59,6 +111,8 @@ export async function GET(request: Request): Promise<Response> {
       ...(alerts.error && { alertsError: alerts.error }),
       repos: repos.repos,
       ...(repos.error && { reposError: repos.error }),
+      outages: outages.outages,
+      ...(outages.error && { outagesError: outages.error }),
     };
     return json(body);
   } catch (error) {

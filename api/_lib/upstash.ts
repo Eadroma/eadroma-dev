@@ -4,7 +4,9 @@
  *
  *   uptime:<site>:<YYYY-MM-DD>   hash { checks, ok } (integers), one per site and UTC day,
  *                                expires after 35 days. <site> is `SiteConfig.id`.
- *   outages:<site>               list of JSON { start, end }: owner only, never read here.
+ *   outages:<site>               list of JSON { start, end } (ISO 8601), newest first, at most
+ *                                100 (LTRIM). Owner only: read by readOutages for api/owner,
+ *                                never by a public route.
  *
  * This file is the only one that reads UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_READONLY_TOKEN.
  * The token only travels in the Authorization header; errors carry a generic message (HTTP status
@@ -105,4 +107,59 @@ export async function pipeline(
   return (body as unknown[]).map((entry) =>
     isRecord(entry) && 'result' in entry && !('error' in entry) ? entry.result : null,
   );
+}
+
+/** Entries the bot keeps per site (`LTRIM outages:<site> 0 99`). */
+export const MAX_OUTAGES_PER_SITE = 100;
+
+/** One logged outage, as stored by the bot, with the site it belongs to. */
+export interface StoredOutage {
+  siteId: string;
+  start: string;
+  end: string;
+}
+
+/** `{ start, end }` with two valid ISO dates, end not before start; anything else is dropped. */
+function parseOutage(siteId: string, entry: unknown): StoredOutage | null {
+  if (typeof entry !== 'string' || entry.length > 200) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(entry);
+  } catch {
+    return null;
+  }
+  if (!isRecord(value) || typeof value.start !== 'string' || typeof value.end !== 'string')
+    return null;
+  const start = Date.parse(value.start);
+  const end = Date.parse(value.end);
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
+  return { siteId, start: new Date(start).toISOString(), end: new Date(end).toISOString() };
+}
+
+/**
+ * Every logged outage of `siteIds`, read in one pipeline request (`LRANGE outages:<id> 0 99`),
+ * malformed entries dropped. `partial` is true when the list of at least one site could not be
+ * read. Throws UpstashError as `pipeline` does. Owner data: never call it from a public route.
+ */
+export async function readOutages(
+  siteIds: string[],
+  options: UpstashOptions = {},
+): Promise<{ outages: StoredOutage[]; partial: boolean }> {
+  const results = await pipeline(
+    siteIds.map((id) => ['LRANGE', `outages:${id}`, '0', String(MAX_OUTAGES_PER_SITE - 1)]),
+    options,
+  );
+  let partial = false;
+  const outages = siteIds.flatMap((siteId, i) => {
+    const list = results[i];
+    if (!Array.isArray(list)) {
+      partial = true;
+      return [];
+    }
+    return (list as unknown[])
+      .slice(0, MAX_OUTAGES_PER_SITE)
+      .map((entry) => parseOutage(siteId, entry))
+      .filter((outage): outage is StoredOutage => outage !== null);
+  });
+  return { outages, partial };
 }

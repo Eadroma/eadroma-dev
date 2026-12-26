@@ -40,6 +40,10 @@ const owner: OwnerResponse = {
       isPrivate: true,
     },
   ],
+  outages: [
+    { siteId: 'pokemmo', start: '2026-12-22T22:00:00.000Z', end: '2026-12-24T01:30:00.000Z' },
+    { siteId: 'portfolio', start: '2026-12-20T10:00:00.000Z', end: '2026-12-20T12:05:00.000Z' },
+  ],
 };
 
 const json = (body: unknown, status = 200) => Promise.resolve(Response.json(body, { status }));
@@ -121,16 +125,108 @@ describe('OwnerPanel', () => {
     expect(text()).toContain('il y a 1 h');
   });
 
-  it('shows two titled groups, alerts then tracked repositories', async () => {
+  it('shows three titled groups: alerts, tracked repositories, then outages', async () => {
     await render(server(() => json(ME)));
     const groups = [...container.querySelectorAll('h3')].map((h) => h.textContent);
-    expect(groups).toEqual(['Alertes Dependabot', 'Dépôts suivis']);
+    expect(groups).toEqual(['Alertes Dependabot', 'Dépôts suivis', 'Pannes sur 30 jours']);
     const lists = [...container.querySelectorAll('ul')];
     expect(lists.map((ul) => ul.getAttribute('aria-labelledby'))).toEqual([
       'owner-alerts',
       'owner-repos',
+      'owner-outages',
     ]);
-    expect(lists.map((ul) => ul.querySelectorAll('li').length)).toEqual([2, 1]);
+    expect(lists.map((ul) => ul.querySelectorAll('li').length)).toEqual([2, 1, 2]);
+  });
+
+  const outageRows = () =>
+    [...container.querySelectorAll('ul[aria-labelledby="owner-outages"] li')].map((li) =>
+      (li.textContent ?? '').replace(/[\u00a0\u202f]/g, ' '),
+    );
+  const outagesAnswer = (outages: unknown, extra: Record<string, unknown> = {}) =>
+    server(
+      () => json(ME),
+      () => json({ ...owner, outages, ...extra }),
+    );
+
+  it('lists outages most recent first, with the site, the duration in words and both times', async () => {
+    await render(outagesAnswer([...owner.outages].reverse()));
+    const rows = outageRows();
+    expect(rows).toHaveLength(2);
+    // 27 h 30 min: two units at most, the largest first.
+    expect(rows[0]).toMatch(/^PokeMMO1 jour 3 hdu .*2026.* au .*2026/);
+    expect(rows[1]).toMatch(/^Portfolio2 h 5 mindu /);
+    const times = [
+      ...container.querySelectorAll('ul[aria-labelledby="owner-outages"] li:first-child time'),
+    ].map((time) => time.getAttribute('datetime'));
+    expect(times).toEqual(['2026-12-22T22:00:00.000Z', '2026-12-24T01:30:00.000Z']);
+  });
+
+  it('says durations in plain words, in French and in English', async () => {
+    // One outage a day, each with its own length; the most recent (last) comes first.
+    const lengths = [2 * 86_400_000, 3_600_000, 12 * 60_000, 60_000, 30_000];
+    const outages = lengths.map((ms, i) => {
+      const start = Date.parse(`2026-12-1${i}T10:00:00.000Z`);
+      return {
+        siteId: 'portfolio',
+        start: new Date(start).toISOString(),
+        end: new Date(start + ms).toISOString(),
+      };
+    });
+    const durations = () =>
+      outageRows().map((row) => row.replace(/^Portfolio/, '').split(/du |from /)[0]);
+    await render(outagesAnswer(outages));
+    expect(durations()).toEqual(['moins d’une minute', '1 min', '12 min', '1 h', '2 jours']);
+    act(() => root.render(null));
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    await render(outagesAnswer(outages));
+    expect(text()).toContain('Outages in the last 30 days');
+    expect(durations()).toEqual(['less than a minute', '1 min', '12 min', '1 hr', '2 days']);
+  });
+
+  it('says « Aucune panne sur 30 jours » when the list is empty', async () => {
+    await render(outagesAnswer([]));
+    expect(text()).toContain('Aucune panne sur 30 jours');
+    expect(container.querySelector('ul[aria-labelledby="owner-outages"]')).toBeNull();
+  });
+
+  it('says the log is unavailable instead of empty, also when the list is missing', async () => {
+    for (const answer of [
+      { ...owner, outages: [], outagesError: 'unavailable' },
+      { ...owner, outages: undefined },
+    ]) {
+      act(() => root.render(null));
+      await render(
+        server(
+          () => json(ME),
+          () => json(answer),
+        ),
+      );
+      expect(text()).toContain('Journal des pannes indisponible : la base n’a pas répondu.');
+      expect(text()).not.toContain('Aucune panne sur 30 jours');
+    }
+  });
+
+  it('drops outages of an unknown site or with odd dates, shows nothing as HTML', async () => {
+    const [first, second] = owner.outages;
+    await render(
+      outagesAnswer([
+        { siteId: '<img src=x onerror=alert(1)>', start: first.start, end: first.end },
+        { siteId: 'portfolio', start: 'hier', end: first.end },
+        { siteId: 'portfolio', start: first.end, end: first.start },
+        second,
+      ]),
+    );
+    expect(outageRows()).toHaveLength(1);
+    expect(container.querySelector('img')).toBeNull();
+    expect(text()).not.toContain('onerror');
+  });
+
+  it('refuses an answer whose outagesError is not a known code', async () => {
+    await render(outagesAnswer(owner.outages, { outagesError: 'upstash: HTTP 500 token=abc' }));
+    expect(text()).toContain('Vue propriétaire indisponible pour le moment.');
+    expect(text()).not.toContain('token');
   });
 
   it('puts a dot of the worst severity before each alert, the words next to it', async () => {
@@ -228,7 +324,7 @@ describe('OwnerPanel', () => {
     await render(
       server(
         () => json(ME),
-        () => json({ ...owner, alerts: [], repos: [] }),
+        () => json({ ...owner, alerts: [], repos: [], outages: [] }),
       ),
     );
     expect(text()).toContain('Aucune alerte ouverte.');
