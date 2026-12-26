@@ -14,6 +14,9 @@ describe('uptimeLevel', () => {
     expect(uptimeLevel(95)).toBe('mid');
     expect(uptimeLevel(94.9)).toBe('low');
     expect(uptimeLevel(0)).toBe('low');
+    expect(uptimeLevel(-0)).toBe('low');
+    expect(uptimeLevel(99.49)).toBe('mid');
+    expect(uptimeLevel(94.99)).toBe('low');
     expect(uptimeLevel(null)).toBe('none');
   });
 });
@@ -32,8 +35,9 @@ describe('countLevels', () => {
 describe('parseHistory', () => {
   it('maps each site id to its 30 daily values', () => {
     const daily = [...full(100).slice(0, 29), null];
-    const map = parseHistory({ days, sites: [{ id: 'portfolio', daily }] });
-    expect(map?.get('portfolio')).toEqual(daily);
+    const history = parseHistory({ days, sites: [{ id: 'portfolio', daily }] });
+    expect(history?.days).toEqual(days);
+    expect(history?.sites.get('portfolio')).toEqual(daily);
   });
 
   it('gives null when stale, so no row is shown', () => {
@@ -42,13 +46,41 @@ describe('parseHistory', () => {
     ).toBeNull();
   });
 
+  it('gives null for a stale that is not absent or false, the string "true" included', () => {
+    const sites = [{ id: 'portfolio', daily: full(100) }];
+    for (const stale of ['true', 1, 'false', null])
+      expect(parseHistory({ days, sites, stale })).toBeNull();
+    expect(parseHistory({ days, sites, stale: false })?.sites.size).toBe(1);
+  });
+
+  it('keeps the first entry of a site id given twice', () => {
+    const history = parseHistory({
+      days,
+      sites: [
+        { id: 'portfolio', daily: full(100) },
+        { id: 'portfolio', daily: full(50) },
+      ],
+    });
+    expect(history?.sites.get('portfolio')).toEqual(full(100));
+    expect(history?.sites.size).toBe(1);
+  });
+
+  it('accepts -0 as a value, and rejects days that are not YYYY-MM-DD', () => {
+    expect(
+      parseHistory({ days, sites: [{ id: 'a', daily: [...full(100).slice(1), -0] }] })?.sites.has(
+        'a',
+      ),
+    ).toBe(true);
+    expect(parseHistory({ days: [...days.slice(1), '12/26/2026'], sites: [] })).toBeNull();
+  });
+
   it('gives null for an answer that is not a history', () => {
     for (const body of [null, 'x', { days: [], sites: [] }, { days, sites: {} }, { error: 'x' }])
       expect(parseHistory(body)).toBeNull();
   });
 
   it('leaves out a site with a wrong number of days or odd values', () => {
-    const map = parseHistory({
+    const history = parseHistory({
       days,
       sites: [
         { id: 'short', daily: full(100).slice(1) },
@@ -59,6 +91,6 @@ describe('parseHistory', () => {
         { id: 'ok', daily: full(null) },
       ],
     });
-    expect([...(map?.keys() ?? [])]).toEqual(['ok']);
+    expect([...(history?.sites.keys() ?? [])]).toEqual(['ok']);
   });
 });

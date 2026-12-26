@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
@@ -366,6 +366,45 @@ describe('Home, availability bars', () => {
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/history')).toHaveLength(1);
     // PokeMMO has only null: no row.
     expect(rows()).toEqual(['Portfolio']);
+  });
+
+  it('ignores a history answer that arrives after its effect was cleaned up', async () => {
+    // StrictMode runs the effect twice: the first request is aborted, the second one wins. The
+    // first answer comes last and would show bars; the second says stale. Without the aborted
+    // check, the late answer would overwrite the newer one. (After a real unmount React 19 drops
+    // setState silently, so this replay is where the check shows.)
+    let releaseFirst: (response: Response) => void = () => undefined;
+    let historyCalls = 0;
+    const fetchMock = vi.fn((url: string) => {
+      if (url === '/api/status') return json(fixture);
+      if (url !== '/api/history') return json({}, 404);
+      historyCalls += 1;
+      if (historyCalls === 1)
+        return new Promise<Response>((resolve) => {
+          releaseFirst = resolve;
+        });
+      return json(history({ stale: true }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <Home />
+        </StrictMode>,
+      );
+      await Promise.resolve();
+    });
+    await settle();
+    expect(historyCalls).toBe(2);
+    await act(async () => {
+      releaseFirst(
+        new Response(JSON.stringify(history()), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(rows()).toEqual([]);
   });
 
   it('shows no row when the history is stale or fails', async () => {

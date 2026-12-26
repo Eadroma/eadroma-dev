@@ -100,14 +100,19 @@ describe('SiteCard icon', () => {
 });
 
 describe('SiteCard availability row', () => {
-  const daily = Array<number>(30).fill(100);
+  const uptime = {
+    days: Array.from({ length: 30 }, (_, i) =>
+      new Date(Date.UTC(2026, 10, 27 + i)).toISOString().slice(0, 10),
+    ),
+    daily: Array<number>(30).fill(100),
+  };
   const row = () => container.querySelector('[role="img"]');
   const show = (config: SiteConfig, props: { loading?: boolean } = {}) => {
     act(() => {
       root.render(
         <SiteCard
           site={{ config, state: config.state === 'soon' ? 'soon' : 'up' }}
-          daily={daily}
+          uptime={uptime}
           {...props}
         />,
       );
