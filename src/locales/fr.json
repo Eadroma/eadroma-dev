@@ -37,6 +37,19 @@
         "down": "Hors ligne",
         "soon": "Bientôt",
         "unknown": "Non vérifié"
+      },
+      "uptime": {
+        "label": "Disponibilité sur 30 jours : {{parts}}",
+        "up_one": "{{count}} jour à 99,5 % ou plus",
+        "up_other": "{{count}} jours à 99,5 % ou plus",
+        "mid_one": "{{count}} jour entre 95 et 99,5 %",
+        "mid_other": "{{count}} jours entre 95 et 99,5 %",
+        "low_one": "{{count}} jour sous 95 %",
+        "low_other": "{{count}} jours sous 95 %",
+        "none_one": "{{count}} jour sans donnée",
+        "none_other": "{{count}} jours sans donnée",
+        "start": "il y a 30 jours",
+        "end": "aujourd’hui"
       }
     },
     "repos": {

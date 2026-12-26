@@ -6,3 +6,4 @@ export { default as ThemeToggle } from './ThemeToggle';
 export { default as RepoTable } from './RepoTable';
 export { default as SiteCard } from './SiteCard';
 export { default as Summary } from './Summary';
+export { default as UptimeBars } from './UptimeBars';

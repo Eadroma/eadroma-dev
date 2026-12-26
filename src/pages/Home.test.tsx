@@ -329,3 +329,52 @@ describe('Home, owner view', () => {
     expect(titles).toEqual(['sites-title', 'repos-title', 'owner-title']);
   });
 });
+
+describe('Home, availability bars', () => {
+  const days = Array.from({ length: 30 }, (_, i) =>
+    new Date(Date.UTC(2026, 10, 25 + i)).toISOString().slice(0, 10),
+  );
+  const history = (extra: Record<string, unknown> = {}) => ({
+    days,
+    sites: [
+      { id: 'portfolio', daily: Array<number>(30).fill(100) },
+      { id: 'pokemmo', daily: Array<null>(30).fill(null) },
+    ],
+    ...extra,
+  });
+  const byUrl = (historyAnswer: () => Promise<Response>) =>
+    vi.fn((url: string) =>
+      url === '/api/history'
+        ? historyAnswer()
+        : url === '/api/status'
+          ? json(fixture)
+          : json({}, 404),
+    );
+  const rows = () =>
+    cards()
+      .filter((card) => card.querySelector('[role="img"]'))
+      .map(cardName);
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+  it('reads /api/history once and shows the row on a card with data only', async () => {
+    const fetchMock = byUrl(() => json(history()));
+    await render(fetchMock);
+    await settle();
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/history')).toHaveLength(1);
+    // PokeMMO has only null: no row.
+    expect(rows()).toEqual(['Portfolio']);
+  });
+
+  it('shows no row when the history is stale or fails', async () => {
+    for (const answer of [() => json(history({ stale: true })), () => json({}, 500)]) {
+      act(() => root.render(null));
+      await render(byUrl(answer));
+      await settle();
+      expect(rows()).toEqual([]);
+      expect(cards().length).toBeGreaterThan(0);
+    }
+  });
+});

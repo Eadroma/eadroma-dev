@@ -98,3 +98,39 @@ describe('SiteCard icon', () => {
     expect(letter()?.style.backgroundColor).not.toBe('');
   });
 });
+
+describe('SiteCard availability row', () => {
+  const daily = Array<number>(30).fill(100);
+  const row = () => container.querySelector('[role="img"]');
+  const show = (config: SiteConfig, props: { loading?: boolean } = {}) => {
+    act(() => {
+      root.render(
+        <SiteCard
+          site={{ config, state: config.state === 'soon' ? 'soon' : 'up' }}
+          daily={daily}
+          {...props}
+        />,
+      );
+    });
+  };
+
+  it('sits between the state line and the link, inside the single card link', () => {
+    show(site('portfolio'));
+    expect(row()).not.toBeNull();
+    const article = container.querySelector('article');
+    const children = [...(article?.children ?? [])];
+    expect(children.indexOf(row() as Element)).toBe(children.length - 2);
+    expect(article?.querySelectorAll('a')).toHaveLength(1);
+  });
+
+  it('is absent while loading, for a soon site, and without history', () => {
+    show(site('portfolio'), { loading: true });
+    expect(row()).toBeNull();
+    show(sites.find((s) => s.state === 'soon') ?? site('portfolio'));
+    expect(row()).toBeNull();
+    act(() => {
+      root.render(<SiteCard site={{ config: site('portfolio'), state: 'up' }} />);
+    });
+    expect(row()).toBeNull();
+  });
+});

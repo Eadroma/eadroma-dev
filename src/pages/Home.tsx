@@ -6,6 +6,7 @@ import { repos as repoConfig } from '@/config/repos';
 import { sites as siteConfig } from '@/config/sites';
 import { sortSites } from '@/lib/sortSites';
 import { summarize } from '@/lib/summary';
+import { parseHistory } from '@/lib/uptime';
 import { CI_STATES, SITE_STATES, type StatusResponse } from '@/types/status';
 
 type Load = { kind: 'loading' } | { kind: 'ready'; data: StatusResponse } | { kind: 'error' };
@@ -62,6 +63,16 @@ async function fetchStatus(): Promise<StatusResponse> {
   return status;
 }
 
+/**
+ * 30 days of availability per site, read once. Null when it fails, is stale or is not JSON
+ * (`npm run dev` serves the front alone): the cards then show no bars, nothing else changes.
+ */
+async function fetchHistory(signal: AbortSignal): Promise<Map<string, (number | null)[]> | null> {
+  const response = await fetch('/api/history', { headers: { accept: 'application/json' }, signal });
+  if (!response.ok || !response.headers.get('content-type')?.includes('json')) return null;
+  return parseHistory(await response.json());
+}
+
 const sectionTitle = 'mb-3 flex items-baseline gap-2 text-lg font-bold';
 
 const Home: React.FC = () => {
@@ -83,6 +94,19 @@ const Home: React.FC = () => {
   }, []);
 
   useEffect(refresh, [refresh]);
+
+  const [history, setHistory] = useState<Map<string, (number | null)[]> | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchHistory(controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setHistory(result);
+      })
+      .catch(() => {
+        // No bars: the cards stay as they were. Nothing to tell the visitor.
+      });
+    return () => controller.abort();
+  }, []);
 
   // Retry removes its own button: focus waits on the title, then lands on the new alert if the
   // retry fails again, or stays on the title if it works (never on body).
@@ -162,7 +186,11 @@ const Home: React.FC = () => {
         <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(250px,1fr))] sm:gap-3.5">
           {shown.map((view) => (
             <li key={view.config.id} className="grid">
-              <SiteCard site={view} loading={load.kind === 'loading'} />
+              <SiteCard
+                site={view}
+                loading={load.kind === 'loading'}
+                daily={history?.get(view.config.id)}
+              />
             </li>
           ))}
         </ul>
