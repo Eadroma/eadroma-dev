@@ -388,6 +388,42 @@ describe('recentOutages', () => {
     expect(recentOutages([at('2026-11-26T11:59:59.999Z')], now)).toHaveLength(0);
   });
 
+  it('keeps both ends of the window: exactly 30 days ago and now', () => {
+    const ending = (end: string) => ({
+      siteId: 'portfolio',
+      start: '2026-11-01T00:00:00.000Z',
+      end,
+    });
+    expect(
+      recentOutages(
+        [
+          ending('2026-11-26T12:00:00.000Z'), // now - 30 days: kept
+          ending('2026-11-26T11:59:59.999Z'), // 1 ms earlier: dropped
+          ending('2026-12-26T12:00:00.000Z'), // now: kept
+        ].map((o, i) => ({ ...o, start: `2026-11-0${i + 1}T00:00:00.000Z` })),
+        now,
+      ).map((o) => o.end),
+    ).toEqual(['2026-12-26T12:00:00.000Z', '2026-11-26T12:00:00.000Z']);
+  });
+
+  it('shows an outage logged twice (same site and start) once, the longer one', () => {
+    const start = '2026-12-20T10:00:00.000Z';
+    expect(
+      recentOutages(
+        [
+          { siteId: 'portfolio', start, end: '2026-12-20T10:05:00.000Z' },
+          { siteId: 'portfolio', start, end: '2026-12-20T10:12:00.000Z' },
+          { siteId: 'portfolio', start, end: '2026-12-20T10:05:00.000Z' },
+          { siteId: 'pokemmo', start, end: '2026-12-20T10:05:00.000Z' },
+        ],
+        now,
+      ),
+    ).toEqual([
+      { siteId: 'portfolio', start, end: '2026-12-20T10:12:00.000Z' },
+      { siteId: 'pokemmo', start, end: '2026-12-20T10:05:00.000Z' },
+    ]);
+  });
+
   it('orders equal starts by site config order', () => {
     const start = '2026-12-20T10:00:00.000Z';
     const end = '2026-12-20T11:00:00.000Z';

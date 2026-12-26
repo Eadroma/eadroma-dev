@@ -185,6 +185,12 @@ describe('OwnerPanel', () => {
     expect(durations()).toEqual(['less than a minute', '1 min', '12 min', '1 hr', '2 days']);
   });
 
+  it('says 24 h 05 as « 1 jour »: past a day, minutes and a zero hour are dropped on purpose', async () => {
+    const start = '2026-12-20T10:00:00.000Z';
+    await render(outagesAnswer([{ siteId: 'portfolio', start, end: '2026-12-21T10:05:00.000Z' }]));
+    expect(outageRows()[0]).toMatch(/^Portfolio1 jourdu /);
+  });
+
   it('says « Aucune panne sur 30 jours » when the list is empty', async () => {
     await render(outagesAnswer([]));
     expect(text()).toContain('Aucune panne sur 30 jours');

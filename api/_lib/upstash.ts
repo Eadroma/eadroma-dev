@@ -119,7 +119,14 @@ export interface StoredOutage {
   end: string;
 }
 
-/** `{ start, end }` with two valid ISO dates, end not before start; anything else is dropped. */
+/**
+ * A full ISO 8601 date and time with seconds and an explicit zone (`Z` or `±hh:mm`), as the bot
+ * writes them. Checked before Date.parse, which also reads « Dec 20 2026 » or a bare date, in the
+ * server's time zone for some of them.
+ */
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/** `{ start, end }` with two full ISO dates, end not before start; anything else is dropped. */
 function parseOutage(siteId: string, entry: unknown): StoredOutage | null {
   if (typeof entry !== 'string' || entry.length > 200) return null;
   let value: unknown;
@@ -130,6 +137,7 @@ function parseOutage(siteId: string, entry: unknown): StoredOutage | null {
   }
   if (!isRecord(value) || typeof value.start !== 'string' || typeof value.end !== 'string')
     return null;
+  if (!ISO_DATE_TIME.test(value.start) || !ISO_DATE_TIME.test(value.end)) return null;
   const start = Date.parse(value.start);
   const end = Date.parse(value.end);
   if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
