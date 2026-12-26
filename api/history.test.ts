@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sites } from '../src/config/sites';
 import { HISTORY_DAYS, type HistoryResponse } from '../src/types/history';
-import { CACHE_CONTROL, dailyPercent, GET, lastDays } from './history';
+import { CACHE_CONTROL, dailyPercent, GET, lastDays, STALE_CACHE_CONTROL } from './history';
 
 // Fake values only: the real ones only ever live in Vercel's environment.
 const url = 'https://upstash.example.test';
@@ -50,6 +50,25 @@ describe('lastDays', () => {
     expect(days.at(-1)).toBe('2026-12-26');
   });
 
+  it('keeps the UTC day up to its last millisecond', () => {
+    const days = lastDays(new Date('2026-12-26T23:59:59.999Z'));
+    expect(days[0]).toBe('2026-11-27');
+    expect(days.at(-1)).toBe('2026-12-26');
+    expect(lastDays(new Date('2026-12-27T00:00:00.000Z')).at(-1)).toBe('2026-12-27');
+  });
+
+  it('counts 29 February in a leap year, and not in other years', () => {
+    expect(lastDays(new Date('2028-03-01T12:00:00Z'), 3)).toEqual([
+      '2028-02-28',
+      '2028-02-29',
+      '2028-03-01',
+    ]);
+    expect(lastDays(new Date('2028-02-29T23:59:59.999Z'), 2)).toEqual(['2028-02-28', '2028-02-29']);
+    expect(lastDays(new Date('2027-03-01T00:00:00Z'), 2)).toEqual(['2027-02-28', '2027-03-01']);
+    expect(lastDays(new Date('2028-03-15T00:00:00Z'))).toHaveLength(30);
+    expect(lastDays(new Date('2028-03-15T00:00:00Z'))).toContain('2028-02-29');
+  });
+
   it('crosses months and years in UTC', () => {
     expect(lastDays(new Date('2027-01-01T23:59:59Z'), 3)).toEqual([
       '2026-12-30',
@@ -60,9 +79,14 @@ describe('lastDays', () => {
 });
 
 describe('dailyPercent', () => {
-  it('rounds to one decimal, from 0 to 100', () => {
+  it('rounds down to one decimal, from 0 to 100: 100 only without any failure', () => {
     expect(dailyPercent(['288', '288'])).toBe(100);
-    expect(dailyPercent(['288', '287'])).toBe(99.7);
+    expect(dailyPercent(['2000', '1999'])).toBe(99.9);
+    expect(dailyPercent(['100000', '99999'])).toBe(99.9);
+    expect(dailyPercent(['288', '287'])).toBe(99.6);
+    expect(dailyPercent(['3', '1'])).toBe(33.3);
+    expect(dailyPercent(['3', '2'])).toBe(66.6);
+    expect(dailyPercent(['100', '29'])).toBe(29);
     expect(dailyPercent(['3', '0'])).toBe(0);
     expect(dailyPercent(['3', null])).toBe(0);
   });
@@ -137,7 +161,8 @@ describe('GET /api/history', () => {
     stubFetch(() => new Response(`invalid token ${token}`, { status: 500 }));
     const { response, data } = await body();
     expect(response.status).toBe(200);
-    expect(response.headers.get('cache-control')).toBe(CACHE_CONTROL);
+    expect(response.headers.get('cache-control')).toBe('public, s-maxage=60');
+    expect(STALE_CACHE_CONTROL).toBe(response.headers.get('cache-control'));
     expect(data.stale).toBe(true);
     expect(data.days).toHaveLength(30);
     for (const site of data.sites) expect(site.daily).toEqual(Array(30).fill(null));
@@ -151,8 +176,9 @@ describe('GET /api/history', () => {
       'fetch',
       vi.fn(() => Promise.reject(new TypeError(`fetch failed ${url} Bearer ${token}`))),
     );
-    const { data } = await body();
+    const { response, data } = await body();
     expect(data.stale).toBe(true);
+    expect(response.headers.get('cache-control')).toBe(STALE_CACHE_CONTROL);
     const logged = JSON.stringify(error.mock.calls);
     expect(logged).not.toContain(token);
     expect(logged).not.toContain('upstash.example');
@@ -165,6 +191,7 @@ describe('GET /api/history', () => {
     const fetch = stubFetch(() => Response.json([]));
     const { response, data } = await body();
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe(STALE_CACHE_CONTROL);
     expect(fetch).not.toHaveBeenCalled();
     expect(data.stale).toBe(true);
     expect(data.sites.map((s) => s.id)).toEqual(live.map((s) => s.id));
