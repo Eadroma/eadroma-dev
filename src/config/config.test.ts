@@ -83,6 +83,11 @@ describe('validateSites', () => {
     'pokemmo-box.pages.dev/path',
     'https://pokemmo-box.pages.dev',
     'pokemmo-box.pages.dev.',
+    'pokemmo-box.pages.dev ',
+    'pokemmo-box.pages.dev\n',
+    'pokemmo-box\u200b.pages.dev',
+    'p\u03bfkemmo-box.pages.dev',
+    'xn--pokemmo-box.pages.dev',
   ])('rejects the external host %s, not in the list', (host) => {
     expect(validateSites([site({ host })])).toEqual([
       'portfolio: host must be <name>.eadroma.dev or in EXTERNAL_HOSTS',

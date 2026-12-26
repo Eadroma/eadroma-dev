@@ -5,6 +5,9 @@ const HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.eadroma\.dev$/;
 /**
  * The only hosts outside eadroma.dev a site may use, exactly as written: api/status requests
  * every live host, so adding one here lets the server call it (decision of the owner).
+ * A pages.dev subdomain belongs to its Cloudflare project: remove the host from this list and
+ * from sites.ts before the pokemmo-box project is deleted or renamed, or a third party could
+ * take the name and the card would send visitors to them.
  */
 export const EXTERNAL_HOSTS: readonly string[] = ['pokemmo-box.pages.dev'];
 const COLOR = /^#[0-9a-f]{6}$/i;
