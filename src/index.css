@@ -41,6 +41,7 @@
   --color-idle: var(--idle);
   --color-idle-text: var(--idle-text);
   --color-soon: var(--soon);
+  --color-icon-tile: var(--icon-tile);
 }
 
 :root {
@@ -70,6 +71,8 @@
   --idle-text: #8a6200;
   /* Error text; dots and borders keep --destructive. */
   --destructive-text: #b42318;
+  /* Behind transparent site icons on the cards: near black in both themes, so .dark leaves it alone. */
+  --icon-tile: #111214;
 }
 
 .dark {
