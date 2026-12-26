@@ -42,7 +42,7 @@ function render(config: SiteConfig) {
 const letter = () => container.querySelector<HTMLElement>('span[aria-hidden="true"]');
 
 describe('SiteCard icon', () => {
-  it('shows the portfolio icon, decorative, covering a white rounded tile', () => {
+  it('shows the portfolio icon, decorative, covering a near black rounded tile', () => {
     render(site('portfolio'));
     const img = container.querySelector('img');
     expect(img?.getAttribute('src')).toBe('/site-icons/portfolio/icon.png');
@@ -50,7 +50,9 @@ describe('SiteCard icon', () => {
     expect(img?.className).not.toContain('pixelated');
     expect(img?.className).toContain('object-cover');
     expect(img?.className).not.toContain('grayscale');
-    expect(img?.parentElement?.className).toContain('bg-white');
+    expect(img?.parentElement?.getAttribute('style')).toMatch(
+      /background-color: (#111214|rgb\(17, 18, 20\))/,
+    );
     expect(img?.parentElement?.className).toContain('overflow-hidden');
     expect(img?.parentElement?.className).toContain('rounded-xl');
     expect(container.querySelector('h3')?.textContent).toBe('Portfolio');
@@ -62,7 +64,7 @@ describe('SiteCard icon', () => {
     expect(img?.getAttribute('src')).toBe('/site-icons/pokemmo/favicon.svg');
     expect(img?.getAttribute('alt')).toBe('');
     expect(img?.className).toContain('[image-rendering:pixelated]');
-    expect(img?.parentElement?.className).not.toContain('bg-white');
+    expect(img?.parentElement?.getAttribute('style')).toBeNull();
   });
 
   it('falls back to the letter when the image fails to load', () => {
