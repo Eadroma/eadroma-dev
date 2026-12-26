@@ -3,7 +3,8 @@
 [![CI](https://github.com/Eadroma/eadroma-dev/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Eadroma/eadroma-dev/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-The home page of [eadroma.dev](https://eadroma.dev): a launcher for every `x.eadroma.dev` site. One card
+The home page of [eadroma.dev](https://eadroma.dev): a launcher for every `x.eadroma.dev` site (and the few external hosts
+listed in `EXTERNAL_HOSTS`). One card
 per site tells whether it answers, then a table gives the state of the public repositories behind
 them (CI on `main`, open pull requests, last commit). Once the owner signs in with Discord, a private
 view adds Dependabot alerts and private repositories.
@@ -89,11 +90,11 @@ Why the split:
 
 ### Sites and repositories
 
-| File                  | What it holds                                                                                                                                                              |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/config/sites.ts` | the sites, in display order: `id`, `name`, `host` (under eadroma.dev), `description` in English and French, `color`, `state` (`live` is checked, `soon` is only announced) |
-| `src/config/repos.ts` | the public repositories, in display order: `owner`, `name`, and the `siteId` they deploy, if any                                                                           |
-| `src/config/links.ts` | the portfolio and source code links in the header and footer                                                                                                               |
+| File                  | What it holds                                                                                                                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/config/sites.ts` | the sites, in display order: `id`, `name`, `host` (under eadroma.dev, or listed in `EXTERNAL_HOSTS` in `src/config/validate.ts`), `description` in English and French, `color`, `state` (`live` is checked, `soon` is only announced) |
+| `src/config/repos.ts` | the public repositories, in display order: `owner`, `name`, and the `siteId` they deploy, if any                                                                                                                                      |
+| `src/config/links.ts` | the portfolio and source code links in the header and footer                                                                                                                                                                          |
 
 `src/config/validate.ts` checks both lists (`npm test`). `api/status` only requests hosts listed in
 `sites.ts`, so it cannot be pointed at an arbitrary URL. Private repositories never go in these files.

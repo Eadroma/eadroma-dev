@@ -2,6 +2,11 @@ import type { RepoConfig, SiteConfig } from './types';
 
 // One label under eadroma.dev, lowercase: no apex, no deeper subdomain, no port, no path.
 const HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.eadroma\.dev$/;
+/**
+ * The only hosts outside eadroma.dev a site may use, exactly as written: api/status requests
+ * every live host, so adding one here lets the server call it (decision of the owner).
+ */
+export const EXTERNAL_HOSTS: readonly string[] = ['pokemmo-box.pages.dev'];
 const COLOR = /^#[0-9a-f]{6}$/i;
 const ID = /^[a-z0-9-]+$/;
 // GitHub's own rules for owner and repository names.
@@ -21,7 +26,8 @@ export function validateSites(sites: SiteConfig[]): string[] {
     errors.push(`duplicate host: ${host}`);
   for (const site of sites) {
     if (!ID.test(site.id)) errors.push(`${site.id}: id must be lowercase letters, digits and -`);
-    if (!HOST.test(site.host)) errors.push(`${site.id}: host must be <name>.eadroma.dev`);
+    if (!HOST.test(site.host) && !EXTERNAL_HOSTS.includes(site.host))
+      errors.push(`${site.id}: host must be <name>.eadroma.dev or in EXTERNAL_HOSTS`);
     if (!COLOR.test(site.color)) errors.push(`${site.id}: color must be #rrggbb`);
     if (!site.name.trim()) errors.push(`${site.id}: empty name`);
     if (!site.description.fr.trim() || !site.description.en.trim())
