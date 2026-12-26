@@ -57,10 +57,9 @@ const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false }) => {
     >
       <div className="flex min-w-0 items-center gap-3">
         {icon ? (
-          // White under the icon in both themes: a gray drawing on a transparent background
-          // vanishes on the dark card. Pixel art keeps its own tile.
+          // Near black under a transparent icon in both themes. Pixel art keeps its own tile.
           <span
-            className={`size-10 shrink-0 overflow-hidden rounded-xl ${icon.pixelated ? '' : 'bg-white'}`}
+            className={`size-10 shrink-0 overflow-hidden rounded-xl ${icon.pixelated ? '' : 'bg-icon-tile'}`}
           >
             {/* The name is written next to it: the icon is decorative. */}
             <img
