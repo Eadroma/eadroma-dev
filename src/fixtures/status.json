@@ -1,13 +1,27 @@
 {
   "checkedAt": "2026-12-24T15:36:00.000Z",
   "sites": [
-    { "id": "portfolio", "state": "up", "httpStatus": 200, "ms": 184 },
-    { "id": "budget", "state": "soon" },
-    { "id": "pokemmo", "state": "up", "httpStatus": 200, "ms": 212 },
-    { "id": "atelier", "state": "soon" },
-    { "id": "dashboard", "state": "soon" },
-    { "id": "al", "state": "soon" },
-    { "id": "agents", "state": "soon" }
+    {
+      "id": "portfolio",
+      "name": "Portfolio",
+      "host": "portfolio.eadroma.dev",
+      "state": "up",
+      "httpStatus": 200,
+      "ms": 184
+    },
+    { "id": "budget", "name": "Budget", "host": "budget.eadroma.dev", "state": "soon" },
+    {
+      "id": "pokemmo",
+      "name": "PokeMMO",
+      "host": "pokemmo-box.pages.dev",
+      "state": "up",
+      "httpStatus": 200,
+      "ms": 212
+    },
+    { "id": "atelier", "name": "Atelier", "host": "atelier.eadroma.dev", "state": "soon" },
+    { "id": "dashboard", "name": "Dashboard", "host": "dashboard.eadroma.dev", "state": "soon" },
+    { "id": "al", "name": "AL", "host": "al.eadroma.dev", "state": "soon" },
+    { "id": "agents", "name": "Agents", "host": "agents.eadroma.dev", "state": "soon" }
   ],
   "repos": [
     {
