@@ -105,7 +105,7 @@ vercel.json          # réécriture SPA, CSP et en-têtes, cache /assets/ (véri
 ## 8. Git et tickets
 
 - Branche `<type>/<n°>-<slug>`, Conventional Commits, adresse noreply GitHub.
-- Une PR = un ticket. Relecture Reviewer obligatoire ; Designer pour l'interface ; Sécurité pour la connexion, le jeton, la CSP et la CI. Seul le propriétaire fusionne vers `main`.
+- Une PR = un ticket. Relecture Reviewer obligatoire ; Designer pour l'interface ; Sécurité pour la connexion, le jeton, la CSP et la CI. L'équipe fusionne elle-même vers `main` une PR validée par les relecteurs avec CI verte.
 
 ## 9. Zones sensibles (avis humain)
 
