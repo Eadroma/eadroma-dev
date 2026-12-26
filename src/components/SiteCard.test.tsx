@@ -39,13 +39,20 @@ function render(config: SiteConfig) {
   });
 }
 
+const letter = () => container.querySelector<HTMLElement>('span[aria-hidden="true"]');
+
 describe('SiteCard icon', () => {
-  it('shows the portfolio icon, decorative, without pixelated scaling', () => {
+  it('shows the portfolio icon, decorative, covering a white rounded tile', () => {
     render(site('portfolio'));
     const img = container.querySelector('img');
     expect(img?.getAttribute('src')).toBe('/site-icons/portfolio/icon.png');
     expect(img?.getAttribute('alt')).toBe('');
     expect(img?.className).not.toContain('pixelated');
+    expect(img?.className).toContain('object-cover');
+    expect(img?.className).not.toContain('grayscale');
+    expect(img?.parentElement?.className).toContain('bg-white');
+    expect(img?.parentElement?.className).toContain('overflow-hidden');
+    expect(img?.parentElement?.className).toContain('rounded-xl');
     expect(container.querySelector('h3')?.textContent).toBe('Portfolio');
   });
 
@@ -55,6 +62,23 @@ describe('SiteCard icon', () => {
     expect(img?.getAttribute('src')).toBe('/site-icons/pokemmo/favicon.svg');
     expect(img?.getAttribute('alt')).toBe('');
     expect(img?.className).toContain('[image-rendering:pixelated]');
+    expect(img?.parentElement?.className).not.toContain('bg-white');
+  });
+
+  it('falls back to the letter when the image fails to load', () => {
+    render(site('portfolio'));
+    const img = container.querySelector('img');
+    act(() => {
+      img?.dispatchEvent(new Event('error'));
+    });
+    expect(container.querySelector('img')).toBeNull();
+    expect(letter()?.textContent).toBe('P');
+    expect(letter()?.style.backgroundColor).not.toBe('');
+  });
+
+  it('grays out the icon of a soon site, like the letter', () => {
+    render({ ...site('portfolio'), state: 'soon' });
+    expect(container.querySelector('img')?.className).toContain('grayscale');
   });
 
   it.each(['budget', 'atelier', 'dashboard', 'al', 'agents'])(
@@ -63,16 +87,14 @@ describe('SiteCard icon', () => {
       const config = site(id);
       render(config);
       expect(container.querySelector('img')).toBeNull();
-      const letter = container.querySelector('span[aria-hidden="true"]');
-      expect(letter?.textContent).toBe(config.name.charAt(0));
+      expect(letter()?.textContent).toBe(config.name.charAt(0));
     },
   );
 
   it('keeps the letter, in the site color, for a live site without icon', () => {
     render({ ...site('portfolio'), icon: undefined });
     expect(container.querySelector('img')).toBeNull();
-    const letter = container.querySelector<HTMLElement>('span[aria-hidden="true"]');
-    expect(letter?.textContent).toBe('P');
-    expect(letter?.style.backgroundColor).not.toBe('');
+    expect(letter()?.textContent).toBe('P');
+    expect(letter()?.style.backgroundColor).not.toBe('');
   });
 });
