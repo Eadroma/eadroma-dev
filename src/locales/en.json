@@ -11,7 +11,7 @@
   },
   "home": {
     "title": "Sites and projects",
-    "subtitle": "Every x.eadroma.dev site, and the state of its repositories.",
+    "subtitle": "Every site, and the state of its repositories.",
     "summary": {
       "answering_one": "{{count}} site of {{total}} is answering",
       "answering_other": "{{count}} sites of {{total}} are answering",

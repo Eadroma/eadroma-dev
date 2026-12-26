@@ -11,7 +11,10 @@ export interface SiteConfig {
   /** Stable key, used by the API contract and by `RepoConfig.siteId`. */
   id: string;
   name: string;
-  /** Bare host, always under eadroma.dev: the only hosts api/status may request (no SSRF). */
+  /**
+   * Bare host, under eadroma.dev or listed in `EXTERNAL_HOSTS` (src/config/validate.ts): the only
+   * hosts api/status may request (no SSRF).
+   */
   host: string;
   description: Localized;
   /** The site's own color, `#rrggbb`: a data color, rendered through `style`. */

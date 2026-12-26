@@ -93,7 +93,7 @@ describe('Home', () => {
 
   it('says all is well with the configured sites', async () => {
     await render(vi.fn(() => json(fixture)));
-    expect(text()).toContain('1 site sur 1 répond');
+    expect(text()).toContain('2 sites sur 2 répondent');
     expect(text()).toContain('CI rouge sur 1 dépôt');
     expect(cardName(cards()[0])).toBe('Portfolio');
   });
@@ -250,12 +250,12 @@ describe('Home', () => {
     expect(cards()).toHaveLength(7);
     expect(container.querySelectorAll('tbody tr')).toHaveLength(8);
     expect(text()).toContain('Vérification des sites…');
-    expect(container.querySelectorAll('article a')).toHaveLength(1);
+    expect(container.querySelectorAll('article a')).toHaveLength(2);
     // No "Bientôt" before the API says so: a gray block stands in every card.
     expect(text()).not.toContain('Bientôt');
     expect(container.querySelectorAll('article .animate-pulse')).toHaveLength(7);
-    // Before any data, the repository link follows the config: only the live portfolio.
-    expect(container.querySelectorAll('tbody a')).toHaveLength(1);
+    // Before any data, the repository link follows the config: the live portfolio and PokeMMO.
+    expect(container.querySelectorAll('tbody a')).toHaveLength(2);
   });
 
   it('renders in English', async () => {

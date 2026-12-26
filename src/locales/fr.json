@@ -11,7 +11,7 @@
   },
   "home": {
     "title": "Sites et projets",
-    "subtitle": "Chaque site en x.eadroma.dev, et l’état de ses dépôts.",
+    "subtitle": "Chaque site, et l’état de ses dépôts.",
     "summary": {
       "answering_one": "{{count}} site sur {{total}} répond",
       "answering_other": "{{count}} sites sur {{total}} répondent",

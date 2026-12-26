@@ -1,7 +1,7 @@
 import type { SiteConfig } from './types';
 
 /**
- * Every x.eadroma.dev site shown on the home page, in this order. Public and bundled: nothing
+ * Every site shown on the home page, in this order: x.eadroma.dev, or a host of EXTERNAL_HOSTS. Public and bundled: nothing
  * private goes here. src/config/validate.ts checks it (src/config/config.test.ts).
  */
 export const sites: SiteConfig[] = [
@@ -27,13 +27,13 @@ export const sites: SiteConfig[] = [
   {
     id: 'pokemmo',
     name: 'PokeMMO',
-    host: 'pokemmo.eadroma.dev',
+    host: 'pokemmo-box.pages.dev',
     description: {
       fr: 'Pokédex, team builder, alphas et essaims en direct.',
       en: 'Pokédex, team builder, live alphas and swarms.',
     },
     color: '#f23f43',
-    state: 'soon',
+    state: 'live',
   },
   {
     id: 'atelier',
