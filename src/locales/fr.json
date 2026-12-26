@@ -113,6 +113,20 @@
     "noRepos": "Aucun dépôt suivi.",
     "private": "privé",
     "public": "public",
-    "reposForbidden": "Dépôts suivis incomplets : le jeton n’a pas accès à tous les dépôts."
+    "reposForbidden": "Dépôts suivis incomplets : le jeton n’a pas accès à tous les dépôts.",
+    "outages": {
+      "title": "Pannes sur 30 jours",
+      "none": "Aucune panne sur 30 jours",
+      "unavailable": "Journal des pannes indisponible : la base n’a pas répondu.",
+      "from": "du",
+      "to": "au",
+      "lessThanMinute": "moins d’une minute",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "hours_one": "{{count}} h",
+      "hours_other": "{{count}} h",
+      "days_one": "{{count}} jour",
+      "days_other": "{{count}} jours"
+    }
   }
 }

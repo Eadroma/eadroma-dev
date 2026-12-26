@@ -14,7 +14,16 @@ vi.mock('./_lib/github.js', async (importOriginal) => ({
   fetchOwnerRepos,
 }));
 
-const { GET } = await import('./owner');
+const readOutages = vi.fn();
+const upstashConfigured = vi.fn();
+vi.mock('./_lib/upstash.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./_lib/upstash')>()),
+  readOutages,
+  upstashConfigured,
+}));
+
+const { GET, recentOutages } = await import('./owner');
+const { UpstashError } = await import('./_lib/upstash');
 const { GithubError } = await import('./_lib/github');
 
 const ownerCookie = async (sub = OWNER) => {
@@ -43,6 +52,8 @@ beforeEach(() => {
   vi.stubEnv('SESSION_SECRET', SECRET);
   vi.stubEnv('OWNER_DISCORD_ID', OWNER);
   vi.stubEnv('OWNER_REPOS', 'someone/private-a, Eadroma/Arkan');
+  upstashConfigured.mockReturnValue(true);
+  readOutages.mockResolvedValue({ outages: [], partial: false });
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -58,6 +69,7 @@ describe('GET /api/owner', () => {
     expect(await res.json()).toEqual({ error: 'unauthenticated' });
     expect(fetchDependabotAlerts).not.toHaveBeenCalled();
     expect(fetchOwnerRepos).not.toHaveBeenCalled();
+    expect(readOutages).not.toHaveBeenCalled();
   });
 
   it('answers 401 to a forged cookie and to a session for someone else', async () => {
@@ -89,6 +101,7 @@ describe('GET /api/owner', () => {
       checkedAt: expect.any(String),
       alerts: [summary],
       repos: [privateRepo],
+      outages: [],
     });
     // Alerts: the public config, then OWNER_REPOS, the same repository once.
     const alertRepos = fetchDependabotAlerts.mock.calls[0]?.[0] as {
@@ -185,6 +198,7 @@ describe('GET /api/owner', () => {
         alertsError: 'unavailable',
         repos: [],
         reposError: 'unavailable',
+        outages: [],
       });
       expect(JSON.stringify(body)).not.toMatch(/TOKEN/);
       expect(github).not.toHaveBeenCalled();
@@ -203,6 +217,7 @@ describe('GET /api/owner', () => {
       alertsError: 'forbidden',
       repos: [],
       reposError: 'unavailable',
+      outages: [],
     });
   });
 
@@ -216,6 +231,7 @@ describe('GET /api/owner', () => {
       alerts: [],
       repos: [],
       reposError: 'forbidden',
+      outages: [],
     });
     expect(JSON.stringify(body)).not.toContain('private-a');
   });
@@ -241,5 +257,148 @@ describe('GET /api/owner', () => {
     expect(fetchOwnerRepos).toHaveBeenCalledWith([]);
     expect(warn).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/someone|secret-thing/);
+  });
+
+  describe('outage log', () => {
+    const NOW = new Date('2026-12-26T12:00:00Z');
+    const outage = (siteId: string, start: string, end: string) => ({ siteId, start, end });
+    // Unsorted, as the bot's lists come site by site.
+    const stored = [
+      outage('portfolio', '2026-12-20T10:00:00.000Z', '2026-12-20T10:12:00.000Z'),
+      // Ended 31 days ago: out of the window.
+      outage('portfolio', '2026-11-25T08:00:00.000Z', '2026-11-25T09:00:00.000Z'),
+      outage('pokemmo', '2026-12-24T22:00:00.000Z', '2026-12-25T01:30:00.000Z'),
+      // Started before the window, ended inside it: kept.
+      outage('pokemmo', '2026-11-25T23:00:00.000Z', '2026-11-27T00:00:00.000Z'),
+    ];
+
+    const ownerBody = async () =>
+      (await (await call(await ownerCookie())).json()) as {
+        outages: unknown[];
+        outagesError?: string;
+      };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+      fetchDependabotAlerts.mockResolvedValue({ alerts: [] });
+      fetchOwnerRepos.mockResolvedValue({ repos: [], skipped: 0 });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('answers 401 without a session, with outages in the log, never reading them', async () => {
+      readOutages.mockResolvedValue({ outages: stored, partial: false });
+      for (const cookie of [
+        undefined,
+        `${SESSION_COOKIE}=abc.def`,
+        await ownerCookie('200000000000000002'),
+      ]) {
+        const res = await call(cookie);
+        expect(res.status).toBe(401);
+        expect(res.headers.get('cache-control')).toBe('private, no-store');
+        expect(await res.text()).not.toMatch(/outage|portfolio|pokemmo|2026-1/);
+      }
+      expect(readOutages).not.toHaveBeenCalled();
+      expect(upstashConfigured).not.toHaveBeenCalled();
+    });
+
+    it('sends the outages of the last 30 days of the live sites, most recent first', async () => {
+      readOutages.mockResolvedValue({ outages: stored, partial: false });
+      const res = await call(await ownerCookie());
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('private, no-store');
+      const body = (await res.json()) as { outages: unknown[]; outagesError?: string };
+      expect(readOutages).toHaveBeenCalledWith(['portfolio', 'pokemmo']);
+      expect(body.outages).toEqual([stored[2], stored[0], stored[3]]);
+      expect(body.outagesError).toBeUndefined();
+    });
+
+    it('sends an empty list when nothing broke', async () => {
+      const body = await ownerBody();
+      expect(body.outages).toEqual([]);
+      expect(body.outagesError).toBeUndefined();
+    });
+
+    it('says unavailable, without asking Upstash, when the log is not configured', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      upstashConfigured.mockReturnValue(false);
+      const body = await ownerBody();
+      expect(body.outages).toEqual([]);
+      expect(body.outagesError).toBe('unavailable');
+      expect(readOutages).not.toHaveBeenCalled();
+    });
+
+    it('says unavailable with a generic log line when Upstash fails, never its text', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      readOutages.mockRejectedValueOnce(new UpstashError('HTTP 500'));
+      let body = await ownerBody();
+      expect(body).toMatchObject({ outages: [], outagesError: 'unavailable' });
+      readOutages.mockRejectedValueOnce(new TypeError('failed with token upstash-secret'));
+      body = await ownerBody();
+      expect(body).toMatchObject({ outages: [], outagesError: 'unavailable' });
+      expect(log.mock.calls).toEqual([['upstash: HTTP 500'], ['upstash: TypeError']]);
+      expect(JSON.stringify(body)).not.toContain('upstash-secret');
+    });
+
+    it('keeps what it read and says unavailable when one site list failed', async () => {
+      readOutages.mockResolvedValue({ outages: [stored[0]], partial: true });
+      const body = await ownerBody();
+      expect(body.outages).toEqual([stored[0]]);
+      expect(body.outagesError).toBe('unavailable');
+    });
+
+    it('reads Upstash with the read-only token only, LRANGE only', async () => {
+      const actual = await vi.importActual<typeof import('./_lib/upstash')>('./_lib/upstash');
+      upstashConfigured.mockImplementation(actual.upstashConfigured);
+      readOutages.mockImplementation(actual.readOutages);
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://upstash.example.test');
+      vi.stubEnv('UPSTASH_REDIS_REST_READONLY_TOKEN', 'test-readonly-token');
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-write-token');
+      const upstash = vi.fn<typeof globalThis.fetch>(() =>
+        Promise.resolve(
+          Response.json([
+            { result: [JSON.stringify({ start: stored[0].start, end: stored[0].end })] },
+            { result: [] },
+          ]),
+        ),
+      );
+      vi.stubGlobal('fetch', upstash);
+      const body = await ownerBody();
+      expect(body.outages).toEqual([stored[0]]);
+      expect(upstash).toHaveBeenCalledTimes(1);
+      const [, init] = upstash.mock.calls[0] as [string, RequestInit];
+      expect((init.headers as Record<string, string>).Authorization).toBe(
+        'Bearer test-readonly-token',
+      );
+      expect(JSON.stringify(init)).not.toContain('test-write-token');
+      const commands = JSON.parse(init.body as string) as string[][];
+      expect(commands.every((c) => c[0] === 'LRANGE')).toBe(true);
+    });
+  });
+});
+
+describe('recentOutages', () => {
+  const now = new Date('2026-12-26T12:00:00Z');
+  it('keeps an outage that ended exactly 30 days ago, not a millisecond more', () => {
+    const at = (end: string) => ({ siteId: 'portfolio', start: '2026-11-20T00:00:00.000Z', end });
+    expect(recentOutages([at('2026-11-26T12:00:00.000Z')], now)).toHaveLength(1);
+    expect(recentOutages([at('2026-11-26T11:59:59.999Z')], now)).toHaveLength(0);
+  });
+
+  it('orders equal starts by site config order', () => {
+    const start = '2026-12-20T10:00:00.000Z';
+    const end = '2026-12-20T11:00:00.000Z';
+    expect(
+      recentOutages(
+        [
+          { siteId: 'pokemmo', start, end },
+          { siteId: 'portfolio', start, end },
+        ],
+        now,
+      ).map((o) => o.siteId),
+    ).toEqual(['portfolio', 'pokemmo']);
   });
 });

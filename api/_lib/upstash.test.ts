@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pipeline, UpstashError, upstashConfigured } from './upstash';
+import { pipeline, readOutages, UpstashError, upstashConfigured } from './upstash';
 
 // Fake values only: the real ones only ever live in Vercel's environment.
 const url = 'https://upstash.example.test';
@@ -128,5 +128,73 @@ describe('upstashConfigured', () => {
     vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
     vi.stubEnv('UPSTASH_REDIS_REST_READONLY_TOKEN', '');
     expect(upstashConfigured()).toBe(false);
+  });
+});
+
+describe('readOutages', () => {
+  const outage = (start: string, end: string) => JSON.stringify({ start, end });
+
+  it('reads every site list in one LRANGE pipeline, read-only, the token in Authorization', async () => {
+    const fetch = answer([
+      { result: [outage('2026-12-20T10:00:00Z', '2026-12-20T10:12:00Z')] },
+      { result: [] },
+    ]);
+    const result = await readOutages(['portfolio', 'pokemmo'], { fetch, url, token });
+    expect(result).toEqual({
+      outages: [
+        {
+          siteId: 'portfolio',
+          start: '2026-12-20T10:00:00.000Z',
+          end: '2026-12-20T10:12:00.000Z',
+        },
+      ],
+      partial: false,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [target, init] = fetch.mock.calls[0] as [string, RequestInit];
+    expect(target).toBe(`${url}/pipeline`);
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${token}`);
+    expect(JSON.parse(init.body as string)).toEqual([
+      ['LRANGE', 'outages:portfolio', '0', '99'],
+      ['LRANGE', 'outages:pokemmo', '0', '99'],
+    ]);
+  });
+
+  it('drops malformed entries: not JSON, missing or invalid dates, end before start', async () => {
+    const fetch = answer([
+      {
+        result: [
+          'not json',
+          JSON.stringify({ start: '2026-12-20T10:00:00Z' }),
+          JSON.stringify({ start: 'hier', end: '2026-12-20T10:00:00Z' }),
+          outage('2026-12-20T10:00:00Z', '2026-12-20T09:00:00Z'),
+          JSON.stringify([1, 2]),
+          42,
+          'x'.repeat(300),
+          outage('2026-12-21T08:00:00Z', '2026-12-21T08:00:30Z'),
+        ],
+      },
+    ]);
+    const { outages } = await readOutages(['portfolio'], { fetch, url, token });
+    expect(outages).toEqual([
+      { siteId: 'portfolio', start: '2026-12-21T08:00:00.000Z', end: '2026-12-21T08:00:30.000Z' },
+    ]);
+  });
+
+  it('says partial when the list of one site could not be read', async () => {
+    const fetch = answer([{ error: 'WRONGTYPE' }, { result: [] }]);
+    expect(await readOutages(['portfolio', 'pokemmo'], { fetch, url, token })).toEqual({
+      outages: [],
+      partial: true,
+    });
+  });
+
+  it('throws a generic UpstashError on HTTP 500, without the token', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(() =>
+      Promise.resolve(new Response(`bad ${token}`, { status: 500 })),
+    );
+    expect((await failure(readOutages(['portfolio'], { fetch, url, token }))).message).toBe(
+      'upstash: HTTP 500',
+    );
   });
 });

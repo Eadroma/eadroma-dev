@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RotateCw, TriangleAlert } from 'lucide-react';
+import { sites } from '@/config/sites';
 import { LOGOUT_EVENT, sharedMe } from '@/lib/session';
 import { formatExact, formatRelative } from '@/lib/relativeTime';
 import {
   OWNER_ERRORS,
   SEVERITIES,
   type DependabotSummary,
+  type Outage,
   type OwnerRepoStatus,
   type OwnerResponse,
   type Severity,
@@ -65,11 +67,30 @@ const isRepo = (r: unknown): r is OwnerRepoStatus =>
   isDate(r.lastCommitAt) &&
   typeof r.isPrivate === 'boolean';
 
+// Names come from the public config: an outage of an unknown site id is dropped.
+const siteNames = new Map(sites.map((site) => [site.id, site.name]));
+
+const isOutage = (o: unknown): o is Outage =>
+  isObject(o) &&
+  typeof o.siteId === 'string' &&
+  siteNames.has(o.siteId) &&
+  isDate(o.start) &&
+  isDate(o.end) &&
+  Date.parse(o.end) >= Date.parse(o.start);
+
+/** Most recent start first, whatever order the answer used. */
+const byStartDesc = (a: Outage, b: Outage) => Date.parse(b.start) - Date.parse(a.start);
+
 /** Keeps what follows src/types/owner.ts, drops odd entries; null when it is not that answer. */
 function parseOwner(body: unknown): OwnerResponse | null {
   if (!isObject(body) || !isDate(body.checkedAt)) return null;
   if (!Array.isArray(body.alerts) || !Array.isArray(body.repos)) return null;
   if (!isOwnerError(body.alertsError) || !isOwnerError(body.reposError)) return null;
+  if (!isOwnerError(body.outagesError)) return null;
+  // No list at all: the log is shown as unavailable, never as « no outage ».
+  const outages = Array.isArray(body.outages)
+    ? (body.outages as unknown[]).filter(isOutage).sort(byStartDesc)
+    : null;
   return {
     checkedAt: body.checkedAt,
     alerts: (body.alerts as unknown[]).filter(isAlert),
@@ -79,6 +100,12 @@ function parseOwner(body: unknown): OwnerResponse | null {
     repos: (body.repos as unknown[]).filter(isRepo),
     ...(body.reposError !== undefined && {
       reposError: body.reposError as OwnerResponse['reposError'],
+    }),
+    outages: outages ?? [],
+    ...((body.outagesError !== undefined || outages === null) && {
+      outagesError: (body.outagesError ?? 'unavailable') as NonNullable<
+        OwnerResponse['outagesError']
+      >,
     }),
   };
 }
@@ -115,6 +142,32 @@ const empty =
   'flex min-h-11 items-center border-t border-border py-2 text-sm text-muted-foreground';
 const repoLink = `inline-flex min-h-11 max-w-full items-center justify-self-start rounded-md font-semibold [overflow-wrap:anywhere] hover:underline ${focus}`;
 
+const MINUTE = 60_000;
+
+/**
+ * An outage's length as i18n parts, largest unit first, two units at most: « 2 h 5 min »,
+ * « 1 jour 3 h », « 12 min »; under a minute, « moins d’une minute ».
+ */
+function durationParts(ms: number): { key: string; count?: number }[] {
+  const minutes = Math.floor(ms / MINUTE);
+  if (minutes < 1) return [{ key: 'owner.outages.lessThanMinute' }];
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const rest = minutes % 60;
+  const parts = days
+    ? [
+        { key: 'owner.outages.days', count: days },
+        { key: 'owner.outages.hours', count: hours },
+      ]
+    : hours
+      ? [
+          { key: 'owner.outages.hours', count: hours },
+          { key: 'owner.outages.minutes', count: rest },
+        ]
+      : [{ key: 'owner.outages.minutes', count: rest }];
+  return parts.filter((part, i) => i === 0 || part.count > 0);
+}
+
 /** One short line for a missing part: a word and an icon, never only a color. */
 const Notice: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p className="flex min-h-11 items-center gap-2 border-t border-border py-2 text-sm font-semibold text-idle-text">
@@ -126,7 +179,7 @@ const Notice: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 /**
  * « Vue propriétaire », under the public repositories. Rendered only once /api/me answers 200 for
  * the owner; /api/owner is never asked before that, and everything is dropped on sign-out. Every
- * value from GitHub is shown as React text.
+ * value from GitHub or the outage log is shown as React text.
  */
 const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
   const { t, i18n } = useTranslation();
@@ -333,6 +386,41 @@ const OwnerPanel: React.FC<OwnerPanelProps> = ({ now }) => {
             </Notice>
           ) : (
             data.repos.length === 0 && <p className={empty}>{t('owner.noRepos')}</p>
+          )}
+
+          <h3 id="owner-outages" className={groupTitle}>
+            {t('owner.outages.title')}
+          </h3>
+          {data.outages.length > 0 && (
+            <ul aria-labelledby="owner-outages">
+              {data.outages.map((outage) => {
+                const start = new Date(outage.start);
+                const end = new Date(outage.end);
+                return (
+                  <li key={`${outage.siteId}:${outage.start}`} className={row}>
+                    <span className="flex min-h-11 items-center font-semibold">
+                      {siteNames.get(outage.siteId)}
+                    </span>
+                    <span className="font-semibold">
+                      {durationParts(end.getTime() - start.getTime())
+                        .map(({ key, count }) => t(key, { count }))
+                        .join(' ')}
+                    </span>
+                    <span className={detail}>
+                      {t('owner.outages.from')}{' '}
+                      <time dateTime={outage.start}>{formatExact(start, lng)}</time>{' '}
+                      {t('owner.outages.to')}{' '}
+                      <time dateTime={outage.end}>{formatExact(end, lng)}</time>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {data.outagesError ? (
+            <Notice>{t('owner.outages.unavailable')}</Notice>
+          ) : (
+            data.outages.length === 0 && <p className={empty}>{t('owner.outages.none')}</p>
           )}
         </>
       )}

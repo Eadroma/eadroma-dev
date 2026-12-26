@@ -36,6 +36,22 @@ export interface OwnerRepoStatus extends RepoStatus {
   isPrivate: boolean;
 }
 
+/**
+ * One outage of a site, as the Discord bot logged it (Upstash `outages:<site>`), once it is over.
+ * Private: only in /api/owner, never in /api/status nor /api/history.
+ */
+export interface Outage {
+  /** `SiteConfig.id` of a `live` site. */
+  siteId: string;
+  /** ISO 8601 time the site stopped answering. */
+  start: string;
+  /** ISO 8601 time it answered again; never before `start`. */
+  end: string;
+}
+
+/** Days of outage log in /api/owner, today included. */
+export const OUTAGE_DAYS = 30;
+
 export interface OwnerResponse {
   /** ISO 8601 time GitHub was asked. */
   checkedAt: string;
@@ -53,4 +69,14 @@ export interface OwnerResponse {
    * partial. `unavailable`: GitHub did not answer, `repos` is empty.
    */
   reposError?: OwnerError;
+  /**
+   * Outages that ended within the last `OUTAGE_DAYS` days, most recent first (by start). Empty
+   * with `outagesError` when the log could not be read.
+   */
+  outages: Outage[];
+  /**
+   * `unavailable`: the outage log (Upstash) is not configured or did not answer; `outages` may be
+   * partial. A generic code only, never Upstash's own text.
+   */
+  outagesError?: OwnerError;
 }
