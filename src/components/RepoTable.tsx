@@ -126,7 +126,16 @@ const RepoTable: React.FC<RepoTableProps> = ({ repos, statuses, sites, stale = f
                           className={`${dot} ring-1 ring-muted-foreground/30`}
                         />
                       )}
-                      <span className="break-words">{repo.name}</span>
+                      {repo.linkToGitHub ? (
+                        <a
+                          href={`https://github.com/${fullName}`}
+                          className="inline-flex min-h-11 items-center break-words rounded-md text-link hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {repo.name}
+                        </a>
+                      ) : (
+                        <span className="break-words">{repo.name}</span>
+                      )}
                     </span>
                   </th>
                   <td className={`${cell} max-sm:justify-self-end`}>

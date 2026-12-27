@@ -25,11 +25,12 @@ describe('src/config', () => {
     expect(validateRepos(repos, sites)).toEqual([]);
   });
 
-  it('lists the 7 sites of the mockup, the portfolio and PokeMMO live', () => {
+  it('lists the sites with their launch states', () => {
     expect(sites.map((s) => [s.id, s.state])).toEqual([
       ['portfolio', 'live'],
       ['budget', 'soon'],
       ['pokemmo', 'live'],
+      ['brumegarde', 'live'],
       ['atelier', 'soon'],
       ['dashboard', 'soon'],
       ['al', 'soon'],
@@ -37,10 +38,11 @@ describe('src/config', () => {
     ]);
   });
 
-  it('gives an icon to the portfolio and PokeMMO only, the pixel art pixelated', () => {
+  it('uses the project icons for live sites', () => {
     expect(sites.filter((s) => s.icon).map((s) => [s.id, s.icon])).toEqual([
       ['portfolio', { src: '/site-icons/portfolio/icon.png' }],
       ['pokemmo', { src: '/site-icons/pokemmo/favicon.svg', pixelated: true }],
+      ['brumegarde', { src: '/site-icons/brumegarde/favicon.svg', pixelated: true }],
     ]);
   });
 
@@ -53,8 +55,13 @@ describe('src/config', () => {
     }
   });
 
-  it('lists the 8 public repositories of the mockup', () => {
-    expect(repos).toHaveLength(8);
+  it('links Brumegarde to its public repository', () => {
+    expect(repos).toContainEqual({
+      owner: 'Eadroma',
+      name: 'Brumegarde',
+      siteId: 'brumegarde',
+      linkToGitHub: true,
+    });
   });
 });
 
