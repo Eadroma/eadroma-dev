@@ -31,11 +31,13 @@ function formatMs(ms: number, lng: string): string {
       }).format(ms / 1000);
 }
 
-/** The host may break after each dot, never inside a label. */
+/** Keep the last two labels together when a narrow card needs a line break. */
 function breakableHost(host: string): React.ReactNode[] {
-  return host
-    .split('.')
-    .flatMap((part, index) => (index === 0 ? [part] : [<wbr key={index} />, `.${part}`]));
+  const labels = host.split('.');
+  const domain = labels.splice(-2).join('.');
+  return [...labels, domain].flatMap((part, index) =>
+    index === 0 ? [part] : [<wbr key={index} />, `.${part}`],
+  );
 }
 
 const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false, uptime }) => {
@@ -91,7 +93,7 @@ const SiteCard: React.FC<SiteCardProps> = ({ site, loading = false, uptime }) =>
         )}
         <div className="min-w-0">
           <h3 className="text-base leading-tight font-bold">{config.name}</h3>
-          <p className="font-mono text-[13px] break-words text-muted-foreground">
+          <p className="font-mono text-[13px] break-words text-muted-foreground sm:tracking-tight">
             {breakableHost(config.host)}
           </p>
         </div>
