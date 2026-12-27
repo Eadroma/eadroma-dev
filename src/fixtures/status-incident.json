@@ -26,29 +26,17 @@
       "ms": 96
     },
     {
-      "id": "atelier",
-      "name": "Atelier",
-      "host": "atelier.eadroma.dev",
-      "state": "down"
+      "id": "brumegarde",
+      "name": "Brumegarde",
+      "host": "brumegarde.eadroma.dev",
+      "state": "up",
+      "httpStatus": 200,
+      "ms": 168
     },
-    {
-      "id": "dashboard",
-      "name": "Dashboard",
-      "host": "dashboard.eadroma.dev",
-      "state": "soon"
-    },
-    {
-      "id": "al",
-      "name": "AL",
-      "host": "al.eadroma.dev",
-      "state": "soon"
-    },
-    {
-      "id": "agents",
-      "name": "Agents",
-      "host": "agents.eadroma.dev",
-      "state": "soon"
-    }
+    { "id": "atelier", "name": "Atelier", "host": "atelier.eadroma.dev", "state": "down" },
+    { "id": "dashboard", "name": "Dashboard", "host": "dashboard.eadroma.dev", "state": "soon" },
+    { "id": "al", "name": "AL", "host": "al.eadroma.dev", "state": "soon" },
+    { "id": "agents", "name": "Agents", "host": "agents.eadroma.dev", "state": "soon" }
   ],
   "repos": [
     {
@@ -56,10 +44,7 @@
       "ci": "success",
       "openPrs": 2,
       "lastCommitAt": "2026-12-24T12:40:00.000Z",
-      "language": {
-        "name": "TypeScript",
-        "color": "#3178c6"
-      },
+      "language": { "name": "TypeScript", "color": "#3178c6" },
       "siteId": "portfolio"
     },
     {
@@ -67,20 +52,14 @@
       "ci": "failure",
       "openPrs": 1,
       "lastCommitAt": "2026-12-22T09:15:00.000Z",
-      "language": {
-        "name": "TypeScript",
-        "color": "#3178c6"
-      }
+      "language": { "name": "TypeScript", "color": "#3178c6" }
     },
     {
       "fullName": "Eadroma/BudgetPlanner",
       "ci": "success",
       "openPrs": 0,
       "lastCommitAt": "2026-12-18T17:02:00.000Z",
-      "language": {
-        "name": "TypeScript",
-        "color": "#3178c6"
-      },
+      "language": { "name": "TypeScript", "color": "#3178c6" },
       "siteId": "budget"
     },
     {
@@ -88,51 +67,44 @@
       "ci": "pending",
       "openPrs": 0,
       "lastCommitAt": "2026-12-15T10:30:00.000Z",
-      "language": {
-        "name": "TypeScript",
-        "color": "#3178c6"
-      }
+      "language": { "name": "TypeScript", "color": "#3178c6" }
     },
     {
       "fullName": "Eadroma/pokemmo-box",
       "ci": "failure",
       "openPrs": 0,
       "lastCommitAt": "2026-12-20T20:45:00.000Z",
-      "language": {
-        "name": "Vue",
-        "color": "#41b883"
-      },
+      "language": { "name": "Vue", "color": "#41b883" },
       "siteId": "pokemmo"
+    },
+    {
+      "fullName": "Eadroma/Brumegarde",
+      "ci": "success",
+      "openPrs": 0,
+      "lastCommitAt": "2026-12-24T12:40:00.000Z",
+      "language": { "name": "TypeScript", "color": "#3178c6" },
+      "siteId": "brumegarde"
     },
     {
       "fullName": "Eadroma/Arkan",
       "ci": "none",
       "openPrs": 0,
       "lastCommitAt": "2026-09-24T08:00:00.000Z",
-      "language": {
-        "name": "Rust",
-        "color": "#dea584"
-      }
+      "language": { "name": "Rust", "color": "#dea584" }
     },
     {
       "fullName": "Eadroma/eadroma-vault",
       "ci": "success",
       "openPrs": 0,
       "lastCommitAt": "2026-12-12T14:20:00.000Z",
-      "language": {
-        "name": "Rust",
-        "color": "#dea584"
-      }
+      "language": { "name": "Rust", "color": "#dea584" }
     },
     {
       "fullName": "Eadroma/RiotAccountManager",
       "ci": "none",
       "openPrs": 0,
       "lastCommitAt": "2025-12-01T11:00:00.000Z",
-      "language": {
-        "name": "Python",
-        "color": "#3572a5"
-      }
+      "language": { "name": "Python", "color": "#3572a5" }
     }
   ]
 }

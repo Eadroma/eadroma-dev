@@ -62,6 +62,7 @@ describe('Home', () => {
       'Atelier',
       'Budget',
       'Portfolio',
+      'Brumegarde',
       'Dashboard',
       'AL',
       'Agents',
@@ -93,7 +94,7 @@ describe('Home', () => {
 
   it('says all is well with the configured sites', async () => {
     await render(vi.fn(() => json(fixture)));
-    expect(text()).toContain('2 sites sur 2 répondent');
+    expect(text()).toContain('3 sites sur 3 répondent');
     expect(text()).toContain('CI rouge sur 1 dépôt');
     expect(cardName(cards()[0])).toBe('Portfolio');
   });
@@ -101,7 +102,7 @@ describe('Home', () => {
   it('fills the repository table', async () => {
     await render(vi.fn(() => json(incident)));
     const rows = [...container.querySelectorAll('tbody tr')];
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
     expect(rows[0].textContent).toContain('Discord-Portfolio');
     expect(rows[0].textContent).toContain('CI Réussie');
     expect(rows[0].textContent).toContain('2 PR ouvertes');
@@ -110,7 +111,10 @@ describe('Home', () => {
     expect(rows[1].textContent).toContain('CI Échouée');
     expect(rows[1].textContent).toContain('1 PR ouverte');
     expect(rows[2].textContent).toContain('Aucune PR');
-    expect(rows[5].textContent).toContain('Aucune CI');
+    expect(rows[6].textContent).toContain('Aucune CI');
+    expect(rows[5].querySelector('th a')?.getAttribute('href')).toBe(
+      'https://github.com/Eadroma/Brumegarde',
+    );
   });
 
   it('paints a language dot only with a #rrggbb color from GitHub', async () => {
@@ -131,7 +135,7 @@ describe('Home', () => {
       s.state === 'down' ? { id: s.id, state: 'up', httpStatus: 200, ms: 90 } : s,
     );
     await render(vi.fn(() => json({ ...incident, sites })));
-    expect(text()).toContain('4 sites sur 4 répondent, 1 lent');
+    expect(text()).toContain('5 sites sur 5 répondent, 1 lent');
   });
 
   it('says when GitHub did not answer, with the sites still fresh', async () => {
@@ -145,7 +149,7 @@ describe('Home', () => {
     expect(cardName(cards()[0])).toBe('PokeMMO');
     // The rows come from the config and stay, with a dash, never a skeleton.
     const rows = [...container.querySelectorAll('tbody tr')];
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
     expect(container.querySelector('.animate-pulse')).toBeNull();
     expect(plain(rows[0])).toContain('—Non disponible');
   });
@@ -219,7 +223,7 @@ describe('Home', () => {
     });
     // OwnerPanel asks /api/me once too: count the status requests only.
     expect(statusCalls(fetchMock)).toBe(2);
-    expect(cards()).toHaveLength(7);
+    expect(cards()).toHaveLength(8);
     // Success: focus stays on a stable point, the title, never on body.
     expect(document.activeElement).toBe(container.querySelector('h1'));
   });
@@ -247,15 +251,15 @@ describe('Home', () => {
   it('keeps the cards and rows in place while loading', async () => {
     await render(vi.fn(() => new Promise<Response>(() => undefined)));
     expect(container.querySelector('section[aria-busy="true"]')).not.toBeNull();
-    expect(cards()).toHaveLength(7);
-    expect(container.querySelectorAll('tbody tr')).toHaveLength(8);
+    expect(cards()).toHaveLength(8);
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(9);
     expect(text()).toContain('Vérification des sites…');
-    expect(container.querySelectorAll('article a')).toHaveLength(2);
+    expect(container.querySelectorAll('article a')).toHaveLength(3);
     // No "Bientôt" before the API says so: a gray block stands in every card.
     expect(text()).not.toContain('Bientôt');
-    expect(container.querySelectorAll('article .animate-pulse')).toHaveLength(7);
-    // Before any data, the repository link follows the config: the live portfolio and PokeMMO.
-    expect(container.querySelectorAll('tbody a')).toHaveLength(2);
+    expect(container.querySelectorAll('article .animate-pulse')).toHaveLength(8);
+    // Three live sites and one direct GitHub link.
+    expect(container.querySelectorAll('tbody a')).toHaveLength(4);
   });
 
   it('renders in English', async () => {

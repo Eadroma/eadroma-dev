@@ -38,6 +38,18 @@ export const sites: SiteConfig[] = [
     icon: { src: '/site-icons/pokemmo/favicon.svg', pixelated: true },
   },
   {
+    id: 'brumegarde',
+    name: 'Brumegarde',
+    host: 'brumegarde.eadroma.dev',
+    description: {
+      fr: 'Sans Foi ni Roi, jeu de plateau pour 3 à 6 joueurs.',
+      en: 'Sans Foi ni Roi, a board game for 3–6 players.',
+    },
+    color: '#f2bc58',
+    state: 'live',
+    icon: { src: '/site-icons/brumegarde/favicon.svg', pixelated: true },
+  },
+  {
     id: 'atelier',
     name: 'Atelier',
     host: 'atelier.eadroma.dev',

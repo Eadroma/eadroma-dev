@@ -311,7 +311,7 @@ describe('GET /api/owner', () => {
       expect(res.status).toBe(200);
       expect(res.headers.get('cache-control')).toBe('private, no-store');
       const body = (await res.json()) as { outages: unknown[]; outagesError?: string };
-      expect(readOutages).toHaveBeenCalledWith(['portfolio', 'pokemmo']);
+      expect(readOutages).toHaveBeenCalledWith(['portfolio', 'pokemmo', 'brumegarde']);
       expect(body.outages).toEqual([stored[2], stored[0], stored[3]]);
       expect(body.outagesError).toBeUndefined();
     });
@@ -361,6 +361,7 @@ describe('GET /api/owner', () => {
         Promise.resolve(
           Response.json([
             { result: [JSON.stringify({ start: stored[0].start, end: stored[0].end })] },
+            { result: [] },
             { result: [] },
           ]),
         ),
