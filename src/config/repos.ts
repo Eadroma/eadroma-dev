@@ -12,7 +12,7 @@ export const repos: RepoConfig[] = [
   { owner, name: 'BudgetPlanner', siteId: 'budget' },
   { owner, name: 'google-dashboard' },
   { owner, name: 'pokemmo-box', siteId: 'pokemmo' },
-  { owner, name: 'Brumegarde', siteId: 'brumegarde', linkToGitHub: true },
+  { owner, name: 'Brumegarde', siteId: 'brumegarde' },
   { owner, name: 'Arkan' },
   { owner, name: 'eadroma-vault' },
   { owner, name: 'RiotAccountManager' },

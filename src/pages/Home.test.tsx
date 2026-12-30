@@ -107,14 +107,43 @@ describe('Home', () => {
     expect(rows[0].textContent).toContain('CI Réussie');
     expect(rows[0].textContent).toContain('2 PR ouvertes');
     expect(plain(rows[0])).toContain('il y a 2 h');
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('https://portfolio.eadroma.dev/');
+    expect(rows[0].querySelector('td a')?.getAttribute('href')).toBe(
+      'https://portfolio.eadroma.dev/',
+    );
     expect(rows[1].textContent).toContain('CI Échouée');
     expect(rows[1].textContent).toContain('1 PR ouverte');
     expect(rows[2].textContent).toContain('Aucune PR');
     expect(rows[6].textContent).toContain('Aucune CI');
-    expect(rows[5].querySelector('th a')?.getAttribute('href')).toBe(
-      'https://github.com/Eadroma/Brumegarde',
+  });
+
+  it('opens GitHub from every repository name, with the same look on each row', async () => {
+    await render(vi.fn(() => json(incident)));
+    const links = [...container.querySelectorAll('tbody tr')].map((row) => {
+      const inName = row.querySelectorAll('th a');
+      expect(inName).toHaveLength(1);
+      return inName[0];
+    });
+    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(
+      [
+        'Discord-Portfolio',
+        'AL-command-center',
+        'BudgetPlanner',
+        'google-dashboard',
+        'pokemmo-box',
+        'Brumegarde',
+        'Arkan',
+        'eadroma-vault',
+        'RiotAccountManager',
+      ].map((name) => [name, `https://github.com/Eadroma/${name}`]),
     );
+    for (const a of links) {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+      // Blue (text-link) stays for the Site column.
+      expect(a.classList.contains('text-foreground')).toBe(true);
+      expect(a.classList.contains('text-link')).toBe(false);
+      expect(a.className).toBe(links[0].className);
+    }
   });
 
   it('paints a language dot only with a #rrggbb color from GitHub', async () => {
@@ -189,7 +218,7 @@ describe('Home', () => {
     await render(vi.fn(() => json(incident)));
     const rows = [...container.querySelectorAll('tbody tr')];
     // BudgetPlanner: soon in the config, slow for the API, so linked like its card.
-    expect(rows[2].querySelector('a')?.getAttribute('href')).toBe('https://budget.eadroma.dev/');
+    expect(rows[2].querySelector('td a')?.getAttribute('href')).toBe('https://budget.eadroma.dev/');
     const soon = incident.sites.map((s) =>
       s.id === 'budget' ? { id: 'budget', state: 'soon' } : s,
     );
@@ -199,7 +228,7 @@ describe('Home', () => {
     root = createRoot(container);
     await render(vi.fn(() => json({ ...incident, sites: soon })));
     const budget = [...container.querySelectorAll('tbody tr')][2];
-    expect(budget.querySelector('a')).toBeNull();
+    expect(budget.querySelector('td a')).toBeNull();
     expect(plain(budget)).toContain('budget.eadroma.dev');
   });
 
@@ -258,8 +287,9 @@ describe('Home', () => {
     // No "Bientôt" before the API says so: a gray block stands in every card.
     expect(text()).not.toContain('Bientôt');
     expect(container.querySelectorAll('article .animate-pulse')).toHaveLength(8);
-    // Three live sites and one direct GitHub link.
-    expect(container.querySelectorAll('tbody a')).toHaveLength(4);
+    // The names link to GitHub from the config; the Site column links the three live sites.
+    expect(container.querySelectorAll('tbody th a')).toHaveLength(9);
+    expect(container.querySelectorAll('tbody td a')).toHaveLength(3);
   });
 
   it('renders in English', async () => {
