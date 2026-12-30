@@ -154,6 +154,8 @@ npm run preview    # serves the build with the production headers from vercel.js
 Every pull request needs a `## Changelog` section in its description: one or two sentences in French
 (300 characters at most) on what changes for the owner, or « Aucun changement visible ». The CI fails without it.
 Pull requests opened by Dependabot are exempt.
+After the merge, `changelog-update.yml` adds that text to [CHANGELOG.md](CHANGELOG.md) (in French): never edit
+this file in a pull request.
 
 ## Deployment
 

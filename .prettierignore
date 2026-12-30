@@ -3,3 +3,4 @@ coverage
 node_modules
 public
 package-lock.json
+CHANGELOG.md
