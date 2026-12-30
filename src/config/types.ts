@@ -41,5 +41,4 @@ export interface RepoConfig {
   name: string;
   /** `SiteConfig.id` of the site this repository deploys, if any. */
   siteId?: string;
-  linkToGitHub?: boolean;
 }

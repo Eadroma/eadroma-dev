@@ -60,7 +60,6 @@ describe('src/config', () => {
       owner: 'Eadroma',
       name: 'Brumegarde',
       siteId: 'brumegarde',
-      linkToGitHub: true,
     });
   });
 });

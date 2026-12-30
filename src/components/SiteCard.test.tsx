@@ -99,6 +99,26 @@ describe('SiteCard icon', () => {
   });
 });
 
+describe('SiteCard host', () => {
+  // The pieces a narrow card may put on separate lines: the text between two <wbr>.
+  const pieces = (host: string) => {
+    render({ ...site('portfolio'), host });
+    const line = container.querySelector('h3 + p');
+    expect(line?.textContent).toBe(host);
+    return line?.innerHTML.split(/<wbr\s*\/?>/);
+  };
+
+  it.each([
+    ['portfolio.eadroma.dev', ['portfolio', '.eadroma.dev']],
+    ['pokemmo-box.pages.dev', ['pokemmo-box', '.pages.dev']],
+    ['a.b.eadroma.dev', ['a', '.b', '.eadroma.dev']],
+    ['eadroma.dev', ['eadroma.dev']],
+    ['localhost', ['localhost']],
+  ])('never breaks %s inside its last two labels', (host, expected) => {
+    expect(pieces(host)).toEqual(expected);
+  });
+});
+
 describe('SiteCard availability row', () => {
   const uptime = {
     days: Array.from({ length: 30 }, (_, i) =>

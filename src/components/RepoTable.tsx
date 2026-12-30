@@ -126,16 +126,15 @@ const RepoTable: React.FC<RepoTableProps> = ({ repos, statuses, sites, stale = f
                           className={`${dot} ring-1 ring-muted-foreground/30`}
                         />
                       )}
-                      {repo.linkToGitHub ? (
-                        <a
-                          href={`https://github.com/${fullName}`}
-                          className="inline-flex min-h-11 items-center break-words rounded-md text-link hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        >
-                          {repo.name}
-                        </a>
-                      ) : (
-                        <span className="break-words">{repo.name}</span>
-                      )}
+                      {/* ::after makes the target 44 px high without making the row taller. */}
+                      <a
+                        href={`https://github.com/${fullName}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="relative min-w-0 break-words rounded-md text-foreground after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline focus-visible:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        {repo.name}
+                      </a>
                     </span>
                   </th>
                   <td className={`${cell} max-sm:justify-self-end`}>
