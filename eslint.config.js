@@ -69,8 +69,8 @@ export default tseslint.config(
     },
   },
   {
-    // Serverless functions, build config and the vercel.json test run in Node.
-    files: ['api/**/*.ts', 'vite.config.ts', 'vercel.test.ts'],
+    // Serverless functions, build config, CI script tests and the vercel.json test run in Node.
+    files: ['api/**/*.ts', 'test/**/*.ts', 'vite.config.ts', 'vercel.test.ts'],
     languageOptions: { globals: globals.node },
   },
   {
