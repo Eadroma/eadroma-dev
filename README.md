@@ -151,6 +151,9 @@ npm run build
 npm run preview    # serves the build with the production headers from vercel.json
 ```
 
+Every pull request needs a `## Changelog` section in its description: one or two sentences in French
+(300 characters at most) on what changes for the owner, or « Aucun changement visible ». The CI fails without it.
+
 ## Deployment
 
 See [docs/DEPLOY.md](docs/DEPLOY.md).
