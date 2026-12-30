@@ -83,19 +83,22 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 /**
- * State of the last real CI among the latest commits, newest first. A `[skip ci]` commit (the
- * changelog one after each merge) runs no GitHub Actions, but Vercel still sets its own status on
- * it: its rollup would be a SUCCESS that hides a red merge, so the commit is passed over.
+ * CI of the newest commit whose title has no `[skip ci]`; `none` while that commit has no rollup.
+ * A `[skip ci]` commit (the changelog one after each merge) runs no GitHub Actions, but Vercel may
+ * still set a SUCCESS on it, which would hide a red merge. It is the only form our workflows write.
+ * Never look further: `history` follows every parent, so after a merge commit come the commits of
+ * its PR, whose CI was never the one of main.
  */
 function lastCi(history: unknown): CiState {
   const nodes = isRecord(history) && Array.isArray(history.nodes) ? history.nodes : [];
-  for (const commit of nodes as unknown[]) {
-    if (!isRecord(commit) || !isRecord(commit.statusCheckRollup)) continue;
-    const { messageHeadline } = commit;
-    if (typeof messageHeadline === 'string' && messageHeadline.includes('[skip ci]')) continue;
-    return ciState(commit.statusCheckRollup.state);
-  }
-  return 'none';
+  const commit = (nodes as unknown[]).find(
+    (node) =>
+      !isRecord(node) ||
+      typeof node.messageHeadline !== 'string' ||
+      !node.messageHeadline.includes('[skip ci]'),
+  );
+  const rollup = isRecord(commit) ? commit.statusCheckRollup : null;
+  return ciState(isRecord(rollup) ? rollup.state : null);
 }
 
 /**

@@ -101,7 +101,7 @@ describe('fetchRepos', () => {
       return (await fetchRepos(repos.slice(0, 1), { fetch, token }))[0];
     };
 
-    it('passes over a head without rollup, and keeps its date', async () => {
+    it('passes over a [skip ci] head without rollup, and keeps its date', async () => {
       const repo = await read({ nodes: [commit(null, CHANGELOG), commit('FAILURE')] });
       expect(repo).toMatchObject({ ci: 'failure', lastCommitAt: headDate });
     });
@@ -114,6 +114,23 @@ describe('fetchRepos', () => {
     it('takes the head when it has a real CI, whatever came before', async () => {
       expect((await read({ nodes: [commit('SUCCESS'), commit('FAILURE')] })).ci).toBe('success');
       expect((await read({ nodes: [commit('PENDING'), commit('FAILURE')] })).ci).toBe('pending');
+    });
+
+    // The order GitHub returns on a repository merged by merge commit (discord-assistant#93).
+    it.each([
+      [null, 'none'],
+      ['SUCCESS', 'success'],
+    ])('stops at the merge (rollup %s), never reads the commits of its PR', async (merge, ci) => {
+      const nodes = [
+        commit(null, 'chore(changelog): #93 [skip ci]'),
+        commit(merge, 'Merge pull request #93'),
+        commit('FAILURE'),
+        commit('FAILURE'),
+        commit('SUCCESS'),
+      ];
+      expect((await read({ nodes })).ci).toBe(ci);
+      // Same answer before the changelog commit is pushed.
+      expect((await read({ nodes: nodes.slice(1) })).ci).toBe(ci);
     });
 
     it('is none when no commit has a real CI', async () => {
