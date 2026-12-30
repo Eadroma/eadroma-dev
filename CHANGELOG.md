@@ -8,4 +8,6 @@ Ce qui change sur [eadroma.dev](https://eadroma.dev), au format [Keep a Changelo
 
 ### Modifié
 
+- Le fichier CHANGELOG.md liste maintenant ce qui change sur eadroma.dev. Il se remplit tout seul après chaque fusion, avec la phrase écrite dans la PR. ([#48](https://github.com/Eadroma/eadroma-dev/pull/48))
+
 ### Corrigé
