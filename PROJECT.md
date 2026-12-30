@@ -107,11 +107,13 @@ vercel.json          # réécriture SPA, CSP et en-têtes, cache /assets/ (véri
 - Branche `<type>/<n°>-<slug>`, Conventional Commits, adresse noreply GitHub.
 - Une PR = un ticket. Relecture Reviewer obligatoire ; Designer pour l'interface ; Sécurité pour la connexion, le jeton, la CSP et la CI. L'équipe fusionne elle-même vers `main` toute PR validée par les relecteurs requis (aucun point bloquant ouvert) avec CI verte, zones du §9 et CI comprises. Les actions du §9 hors PR restent au propriétaire.
 - Chaque PR a une section `## Changelog` remplie : 1 ou 2 phrases pour le propriétaire (300 caractères au plus) ou « Aucun changement visible ». Le job `changelog` de `changelog.yml` (nom à garder stable) échoue sinon, et se relance quand la description change. Les PR ouvertes par Dependabot en sont exemptées : le job réussit tout de suite, selon l'auteur de la PR et non `github.actor`. Il exécute `.github/scripts/changelog-check.sh` lu depuis la base, pas depuis la PR. Le workflow, lui, reste lu dans la PR : toute modification de `changelog.yml` se relit. Script copié de discord-assistant, dont le récap lit ces sections : garder la même règle.
-- Le job `shell-and-workflows` de `ci.yml` passe shellcheck (celui du runner) sur les `*.sh` suivis et actionlint sur les workflows. La mise à jour d'actionlint est **manuelle**, Dependabot ne la voit pas : changer ensemble `VERSION` et `SHA256` (somme de l'archive `linux_amd64`, dans le fichier `actionlint_<version>_checksums.txt` de la publication).
+- Après la fusion, `changelog-update.yml` ajoute cette phrase à `CHANGELOG.md`, sous « Ajouté » (titre `feat`), « Corrigé » (`fix`) ou « Modifié » (autre), et pousse sur `main` avec le jeton de l'App `eadroma-changelog`, seule exception au ruleset. Une PR ne modifie jamais `CHANGELOG.md`. Le workflow et son script peuvent écrire sur `main` : toute modification passe par Sécurité. Ils sont copiés d'eadroma-vault : garder la même logique.
+- Le job `shell-and-workflows` de `ci.yml` teste `changelog-update.sh`, puis passe shellcheck (celui du runner) sur les `*.sh` suivis et actionlint sur les workflows. La mise à jour d'actionlint est **manuelle**, Dependabot ne la voit pas : changer ensemble `VERSION` et `SHA256` (somme de l'archive `linux_amd64`, dans le fichier `actionlint_<version>_checksums.txt` de la publication).
 
 ## 9. Zones sensibles (avis humain)
 
 - Secrets (`GITHUB_TOKEN` public, `OWNER_GITHUB_TOKEN` privé, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET`, `OWNER_DISCORD_ID`, `OWNER_REPOS`) : variables Vercel, saisies par le propriétaire.
+- Clé de l'App `eadroma-changelog` (`CHANGELOG_APP_PRIVATE_KEY`) : secret de l'environnement GitHub `changelog`, limité à `main`, saisi par le propriétaire.
 - Bascule du domaine eadroma.dev (aujourd'hui en 307 vers portfolio.eadroma.dev) : au déploiement, par le propriétaire ou l'Orchestrateur.
 - Passage du dépôt en public : après relecture Sécurité de l'historique, décision du propriétaire.
 
@@ -122,6 +124,7 @@ vercel.json          # réécriture SPA, CSP et en-têtes, cache /assets/ (véri
 - Le cache CDN sert la même réponse à tous : `api/status` ne doit jamais contenir de donnée privée, et `api/owner` jamais de cache public.
 - Un site qui redirige (307) : suivre au plus une redirection et afficher le code final.
 - Le script en ligne de `index.html` (thème avant le premier rendu) est autorisé par son hash dans la CSP de `vercel.json` : modifier l'un sans l'autre le bloque en production (`vercel.test.ts` échoue).
+- `ignoreCommand` de `vercel.json` remplace le réglage « Ignored Build Step » du projet Vercel : rien n'est construit si seul `CHANGELOG.md` a changé depuis le dernier déploiement réussi de la branche (`VERCEL_GIT_PREVIOUS_SHA`). Variable vide ou commit introuvable : on construit. `[skip ci]` n'arrête que GitHub Actions.
 - `/assets/` est exclu de la réécriture SPA : un ancien fichier haché demandé après un déploiement répond 404, au lieu d'un `index.html` mis en cache un an.
 - `--link` n'atteint que 4,16:1 sur `--background` en clair : il est réservé aux cartes (`contrast.test.ts`).
 - Node 25 et plus ont leur propre `localStorage`, vide sans `--localstorage-file`, qui masque celui de happy-dom : `vite.config.ts` lance les workers de Vitest avec `--no-experimental-webstorage` (accepté aussi par Node 22). `.nvmrc` fixe Node 22, comme la CI et Vercel.
