@@ -40,7 +40,10 @@ const FIELDS = `
   pullRequests(states: OPEN) { totalCount }
   defaultBranchRef {
     target {
-      ... on Commit { committedDate statusCheckRollup { state } }
+      ... on Commit {
+        committedDate
+        history(first: 5) { nodes { messageHeadline statusCheckRollup { state } } }
+      }
     }
   }`;
 
@@ -80,6 +83,22 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 /**
+ * State of the last real CI among the latest commits, newest first. A `[skip ci]` commit (the
+ * changelog one after each merge) runs no GitHub Actions, but Vercel still sets its own status on
+ * it: its rollup would be a SUCCESS that hides a red merge, so the commit is passed over.
+ */
+function lastCi(history: unknown): CiState {
+  const nodes = isRecord(history) && Array.isArray(history.nodes) ? history.nodes : [];
+  for (const commit of nodes as unknown[]) {
+    if (!isRecord(commit) || !isRecord(commit.statusCheckRollup)) continue;
+    const { messageHeadline } = commit;
+    if (typeof messageHeadline === 'string' && messageHeadline.includes('[skip ci]')) continue;
+    return ciState(commit.statusCheckRollup.state);
+  }
+  return 'none';
+}
+
+/**
  * One repository node, or null when it is missing or not shaped as asked (logged, skipped).
  * Private repositories are dropped unless `privacy` is `'keepPrivate'` (api/owner only): the public
  * response is cached by the CDN, so a repository made private never shows there.
@@ -95,7 +114,6 @@ function parseRepo(
   if (!isRecord(target) || typeof target.committedDate !== 'string') return null;
   const prs = isRecord(node.pullRequests) ? node.pullRequests.totalCount : null;
   if (typeof prs !== 'number' || !Number.isInteger(prs) || prs < 0) return null;
-  const rollup = isRecord(target.statusCheckRollup) ? target.statusCheckRollup.state : null;
   const lang = node.primaryLanguage;
   const language =
     isRecord(lang) && typeof lang.name === 'string'
@@ -103,7 +121,7 @@ function parseRepo(
       : null;
   const status: RepoStatus = {
     fullName: `${repo.owner}/${repo.name}`,
-    ci: ciState(rollup),
+    ci: lastCi(target.history),
     openPrs: prs,
     lastCommitAt: target.committedDate,
     language,

@@ -21,6 +21,11 @@ const repos: RepoConfig[] = [
 // A fake token: the real one only ever lives in Vercel's environment.
 const token = 'test-token';
 
+const commit = (rollup: string | null, messageHeadline = 'feat: something (#1)') => ({
+  messageHeadline,
+  statusCheckRollup: rollup === null ? null : { state: rollup },
+});
+
 const node = (rollup: string | null, extra: Record<string, unknown> = {}) => ({
   isPrivate: false,
   primaryLanguage: { name: 'TypeScript', color: '#3178c6' },
@@ -28,7 +33,7 @@ const node = (rollup: string | null, extra: Record<string, unknown> = {}) => ({
   defaultBranchRef: {
     target: {
       committedDate: '2026-12-24T12:40:00Z',
-      statusCheckRollup: rollup === null ? null : { state: rollup },
+      history: { nodes: [commit(rollup)] },
     },
   },
   ...extra,
@@ -85,6 +90,47 @@ describe('fetchRepos', () => {
       token,
     });
     expect(result[0]?.ci).toBe('none');
+  });
+
+  describe('CI of main', () => {
+    const CHANGELOG = 'chore(changelog): #48 [skip ci]';
+    const headDate = '2026-12-30T10:00:00Z';
+    const read = async (history: unknown) => {
+      const target = { committedDate: headDate, history };
+      const fetch = answer({ data: { r0: node(null, { defaultBranchRef: { target } }) } });
+      return (await fetchRepos(repos.slice(0, 1), { fetch, token }))[0];
+    };
+
+    it('passes over a head without rollup, and keeps its date', async () => {
+      const repo = await read({ nodes: [commit(null, CHANGELOG), commit('FAILURE')] });
+      expect(repo).toMatchObject({ ci: 'failure', lastCommitAt: headDate });
+    });
+
+    it('passes over a changelog commit whose only status is a Vercel success', async () => {
+      const repo = await read({ nodes: [commit('SUCCESS', CHANGELOG), commit('FAILURE')] });
+      expect(repo).toMatchObject({ ci: 'failure', lastCommitAt: headDate });
+    });
+
+    it('takes the head when it has a real CI, whatever came before', async () => {
+      expect((await read({ nodes: [commit('SUCCESS'), commit('FAILURE')] })).ci).toBe('success');
+      expect((await read({ nodes: [commit('PENDING'), commit('FAILURE')] })).ci).toBe('pending');
+    });
+
+    it('is none when no commit has a real CI', async () => {
+      const without = Array.from({ length: 5 }, () => commit(null));
+      expect((await read({ nodes: without })).ci).toBe('none');
+      expect((await read({ nodes: [commit('SUCCESS', CHANGELOG)] })).ci).toBe('none');
+    });
+
+    it.each([
+      ['absent', undefined],
+      ['null', null],
+      ['not an object', 'x'],
+      ['without a list', { nodes: {} }],
+      ['a list of odd nodes', { nodes: [null, 'x', {}, { statusCheckRollup: 'SUCCESS' }] }],
+    ])('is none when history is %s', async (_, history) => {
+      expect((await read(history)).ci).toBe('none');
+    });
   });
 
   it('throws a generic error on a 401, without GitHub’s message', async () => {
@@ -156,6 +202,7 @@ describe('buildQuery', () => {
     expect(query).not.toContain('Arkan');
     expect(query).toContain('r0: repository(owner: $o0, name: $n0)');
     expect(query).toContain('pullRequests(states: OPEN) { totalCount }');
+    expect(query).toContain('history(first: 5)');
   });
 });
 
