@@ -20,6 +20,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Over 12 functions, Vercel Hobby refuses the deployment. Needs no dependency, so it fails first.
+      - name: Count Vercel functions
+        run: node scripts/countFunctions.mjs
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
