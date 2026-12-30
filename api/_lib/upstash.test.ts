@@ -212,6 +212,15 @@ describe('readOutages', () => {
     ]);
   });
 
+  it('accepts what Date.toISOString() writes, and keeps its milliseconds', async () => {
+    const start = new Date(Date.UTC(2026, 11, 20, 10, 0, 0, 7)).toISOString();
+    const end = new Date(Date.UTC(2026, 11, 20, 10, 12, 0, 123)).toISOString();
+    expect([start, end]).toEqual(['2026-12-20T10:00:00.007Z', '2026-12-20T10:12:00.123Z']);
+    const fetch = answer([{ result: [outage(start, end)] }]);
+    const { outages } = await readOutages(['portfolio'], { fetch, url, token });
+    expect(outages).toEqual([{ siteId: 'portfolio', start, end }]);
+  });
+
   it('rejects a bare date, a date without a zone and formats that are not ISO', async () => {
     const valid = '2026-12-20T10:00:00Z';
     for (const bad of [

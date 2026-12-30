@@ -32,6 +32,7 @@ const skeleton = (
   <span aria-hidden="true" className="block h-3.5 w-24 animate-pulse rounded bg-secondary" />
 );
 // At 360 px, as in mockup A: name and CI on one line, the PRs below; commit and site hidden.
+// From 640 to 767 px the five columns do not fit: the site stays hidden, its card links to it.
 const cell = 'h-12 px-4 py-0.5 max-sm:h-auto max-sm:p-0';
 
 const RepoTable: React.FC<RepoTableProps> = ({ repos, statuses, sites, stale = false, now }) => {
@@ -84,7 +85,7 @@ const RepoTable: React.FC<RepoTableProps> = ({ repos, statuses, sites, stale = f
               <th scope="col" className="px-4 py-2.5 font-semibold max-sm:hidden">
                 {t('home.repos.lastCommit')}
               </th>
-              <th scope="col" className="px-4 py-2.5 font-semibold max-sm:hidden">
+              <th scope="col" className="px-4 py-2.5 font-semibold max-md:hidden">
                 {t('home.repos.site')}
               </th>
             </tr>
@@ -161,7 +162,7 @@ const RepoTable: React.FC<RepoTableProps> = ({ repos, statuses, sites, stale = f
                       missing
                     )}
                   </td>
-                  <td className={`${cell} max-sm:hidden`}>
+                  <td className={`${cell} max-md:hidden`}>
                     {site ? (
                       site.state !== 'soon' ? (
                         <a

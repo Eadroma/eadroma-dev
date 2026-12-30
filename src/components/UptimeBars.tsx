@@ -19,6 +19,15 @@ const barColors: Record<UptimeLevel, string> = {
   none: 'bg-soon',
 };
 
+// The state never rests on the color alone: the worse the day, the shorter the bar, and a day
+// without data is a thin line. One height per level, not proportional to the percentage.
+const barHeights: Record<UptimeLevel, string> = {
+  up: 'h-6',
+  mid: 'h-4',
+  low: 'h-2',
+  none: 'h-0.5',
+};
+
 /** « 12 déc. », « 12 déc. et 14 déc. », « 12 déc., 14 déc. et 20 déc. ». */
 function joinDates(dates: string[], and: string): string {
   if (dates.length < 2) return dates.join('');
@@ -62,10 +71,14 @@ const UptimeBars: React.FC<UptimeBarsProps> = ({ days, daily }) => {
       role="img"
       aria-label={t('home.sites.uptime.label', { days: HISTORY_DAYS, parts: parts.join(', ') })}
     >
-      <div aria-hidden="true" className="grid h-6 grid-cols-[repeat(30,minmax(0,1fr))] gap-0.5">
-        {daily.map((value, i) => (
-          <span key={i} className={`rounded-xs ${barColors[uptimeLevel(value)]}`} />
-        ))}
+      <div
+        aria-hidden="true"
+        className="grid h-6 grid-cols-[repeat(30,minmax(0,1fr))] items-end gap-0.5"
+      >
+        {daily.map((value, i) => {
+          const level = uptimeLevel(value);
+          return <span key={i} className={`rounded-xs ${barColors[level]} ${barHeights[level]}`} />;
+        })}
       </div>
       <div
         aria-hidden="true"
