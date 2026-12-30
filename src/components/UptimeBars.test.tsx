@@ -76,6 +76,17 @@ describe('UptimeBars', () => {
     expect(bars()[4]?.className).toContain('bg-destructive');
   });
 
+  it('gives each level its own height, so the bars read without the color', () => {
+    render(limits);
+    const height = (i: number) => /(?:^| )(h-\S+)/.exec(bars()[i]?.className ?? '')?.[1];
+    expect(height(26)).toBe('h-6'); // 99.5
+    expect(height(27)).toBe('h-4'); // 95
+    expect(height(28)).toBe('h-2'); // 94.9
+    expect(height(29)).toBe('h-0.5'); // null
+    // Same baseline for all: the heights compare from the bottom.
+    expect(bars()[0]?.parentElement?.className).toContain('items-end');
+  });
+
   it('is one image with one sentence: bars hidden, nothing focusable, no list, no tooltip', () => {
     render(limits);
     expect(container.querySelectorAll('[role="img"]')).toHaveLength(1);
