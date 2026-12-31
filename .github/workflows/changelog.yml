@@ -20,10 +20,10 @@ jobs:
     steps:
       # Dependabot writes its own descriptions. Test the PR's author, never `github.actor`: a re-run by
       # someone else must not change the result. The job still runs, so the check is green, not skipped.
-      - name: Dependabot exemption
+      - name: PR de Dependabot, contrôle non requis
         if: github.event.pull_request.user.login == 'dependabot[bot]'
         run: |
-          echo "PR de Dependabot : contrôle Changelog non requis."
+          echo '::notice title=Changelog::PR de Dependabot : contrôle Changelog non requis'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event.pull_request.user.login != 'dependabot[bot]'
         with:
