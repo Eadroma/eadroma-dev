@@ -50,6 +50,18 @@ export const sites: SiteConfig[] = [
     icon: { src: '/site-icons/brumegarde/favicon.svg', pixelated: true },
   },
   {
+    id: 'scriptoria',
+    name: 'Scriptoria',
+    host: 'scriptoria.eadroma.dev',
+    description: {
+      fr: 'Atelier d’écriture hors ligne pour Windows et Linux, en préversion.',
+      en: 'Offline writing workshop for Windows and Linux, in preview.',
+    },
+    color: '#78384a',
+    state: 'live',
+    icon: { src: '/site-icons/scriptoria/favicon.svg' },
+  },
+  {
     id: 'atelier',
     name: 'Atelier',
     host: 'atelier.eadroma.dev',

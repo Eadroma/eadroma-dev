@@ -13,6 +13,7 @@ export const repos: RepoConfig[] = [
   { owner, name: 'google-dashboard' },
   { owner, name: 'pokemmo-box', siteId: 'pokemmo' },
   { owner, name: 'Brumegarde', siteId: 'brumegarde' },
+  { owner, name: 'Scriptoria', siteId: 'scriptoria' },
   { owner, name: 'Arkan' },
   { owner, name: 'eadroma-vault' },
   { owner, name: 'RiotAccountManager' },

@@ -63,6 +63,7 @@ describe('Home', () => {
       'Budget',
       'Portfolio',
       'Brumegarde',
+      'Scriptoria',
       'Dashboard',
       'AL',
       'Agents',
@@ -94,7 +95,7 @@ describe('Home', () => {
 
   it('says all is well with the configured sites', async () => {
     await render(vi.fn(() => json(fixture)));
-    expect(text()).toContain('3 sites sur 3 répondent');
+    expect(text()).toContain('4 sites sur 4 répondent');
     expect(text()).toContain('CI rouge sur 1 dépôt');
     expect(cardName(cards()[0])).toBe('Portfolio');
   });
@@ -102,7 +103,7 @@ describe('Home', () => {
   it('fills the repository table', async () => {
     await render(vi.fn(() => json(incident)));
     const rows = [...container.querySelectorAll('tbody tr')];
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(10);
     expect(rows[0].textContent).toContain('Discord-Portfolio');
     expect(rows[0].textContent).toContain('CI Réussie');
     expect(rows[0].textContent).toContain('2 PR ouvertes');
@@ -113,7 +114,7 @@ describe('Home', () => {
     expect(rows[1].textContent).toContain('CI Échouée');
     expect(rows[1].textContent).toContain('1 PR ouverte');
     expect(rows[2].textContent).toContain('Aucune PR');
-    expect(rows[6].textContent).toContain('Aucune CI');
+    expect(rows[7].textContent).toContain('Aucune CI');
   });
 
   it('opens GitHub from every repository name, with the same look on each row', async () => {
@@ -131,6 +132,7 @@ describe('Home', () => {
         'google-dashboard',
         'pokemmo-box',
         'Brumegarde',
+        'Scriptoria',
         'Arkan',
         'eadroma-vault',
         'RiotAccountManager',
@@ -164,7 +166,7 @@ describe('Home', () => {
       s.state === 'down' ? { id: s.id, state: 'up', httpStatus: 200, ms: 90 } : s,
     );
     await render(vi.fn(() => json({ ...incident, sites })));
-    expect(text()).toContain('5 sites sur 5 répondent, 1 lent');
+    expect(text()).toContain('6 sites sur 6 répondent, 1 lent');
   });
 
   it('says when GitHub did not answer, with the sites still fresh', async () => {
@@ -178,7 +180,7 @@ describe('Home', () => {
     expect(cardName(cards()[0])).toBe('PokeMMO');
     // The rows come from the config and stay, with a dash, never a skeleton.
     const rows = [...container.querySelectorAll('tbody tr')];
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(10);
     expect(container.querySelector('.animate-pulse')).toBeNull();
     expect(plain(rows[0])).toContain('—Non disponible');
   });
@@ -252,7 +254,7 @@ describe('Home', () => {
     });
     // OwnerPanel asks /api/me once too: count the status requests only.
     expect(statusCalls(fetchMock)).toBe(2);
-    expect(cards()).toHaveLength(8);
+    expect(cards()).toHaveLength(9);
     // Success: focus stays on a stable point, the title, never on body.
     expect(document.activeElement).toBe(container.querySelector('h1'));
   });
@@ -280,16 +282,16 @@ describe('Home', () => {
   it('keeps the cards and rows in place while loading', async () => {
     await render(vi.fn(() => new Promise<Response>(() => undefined)));
     expect(container.querySelector('section[aria-busy="true"]')).not.toBeNull();
-    expect(cards()).toHaveLength(8);
-    expect(container.querySelectorAll('tbody tr')).toHaveLength(9);
+    expect(cards()).toHaveLength(9);
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(10);
     expect(text()).toContain('Vérification des sites…');
-    expect(container.querySelectorAll('article a')).toHaveLength(3);
+    expect(container.querySelectorAll('article a')).toHaveLength(4);
     // No "Bientôt" before the API says so: a gray block stands in every card.
     expect(text()).not.toContain('Bientôt');
-    expect(container.querySelectorAll('article .animate-pulse')).toHaveLength(8);
-    // The names link to GitHub from the config; the Site column links the three live sites.
-    expect(container.querySelectorAll('tbody th a')).toHaveLength(9);
-    expect(container.querySelectorAll('tbody td a')).toHaveLength(3);
+    expect(container.querySelectorAll('article .animate-pulse')).toHaveLength(9);
+    // The names link to GitHub from the config; the Site column links the four live sites.
+    expect(container.querySelectorAll('tbody th a')).toHaveLength(10);
+    expect(container.querySelectorAll('tbody td a')).toHaveLength(4);
   });
 
   it('renders in English', async () => {
