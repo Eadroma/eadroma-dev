@@ -33,6 +33,14 @@
       "httpStatus": 200,
       "ms": 168
     },
+    {
+      "id": "scriptoria",
+      "name": "Scriptoria",
+      "host": "scriptoria.eadroma.dev",
+      "state": "up",
+      "httpStatus": 200,
+      "ms": 152
+    },
     { "id": "atelier", "name": "Atelier", "host": "atelier.eadroma.dev", "state": "down" },
     { "id": "dashboard", "name": "Dashboard", "host": "dashboard.eadroma.dev", "state": "soon" },
     { "id": "al", "name": "AL", "host": "al.eadroma.dev", "state": "soon" },
@@ -84,6 +92,14 @@
       "lastCommitAt": "2026-12-24T12:40:00.000Z",
       "language": { "name": "TypeScript", "color": "#3178c6" },
       "siteId": "brumegarde"
+    },
+    {
+      "fullName": "Eadroma/Scriptoria",
+      "ci": "success",
+      "openPrs": 0,
+      "lastCommitAt": "2026-12-24T11:20:00.000Z",
+      "language": { "name": "TypeScript", "color": "#3178c6" },
+      "siteId": "scriptoria"
     },
     {
       "fullName": "Eadroma/Arkan",

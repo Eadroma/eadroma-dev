@@ -31,6 +31,7 @@ describe('src/config', () => {
       ['budget', 'soon'],
       ['pokemmo', 'live'],
       ['brumegarde', 'live'],
+      ['scriptoria', 'live'],
       ['atelier', 'soon'],
       ['dashboard', 'soon'],
       ['al', 'soon'],
@@ -43,6 +44,7 @@ describe('src/config', () => {
       ['portfolio', { src: '/site-icons/portfolio/icon.png' }],
       ['pokemmo', { src: '/site-icons/pokemmo/favicon.svg', pixelated: true }],
       ['brumegarde', { src: '/site-icons/brumegarde/favicon.svg', pixelated: true }],
+      ['scriptoria', { src: '/site-icons/scriptoria/favicon.svg' }],
     ]);
   });
 
@@ -60,6 +62,14 @@ describe('src/config', () => {
       owner: 'Eadroma',
       name: 'Brumegarde',
       siteId: 'brumegarde',
+    });
+  });
+
+  it('links Scriptoria to its public repository', () => {
+    expect(repos).toContainEqual({
+      owner: 'Eadroma',
+      name: 'Scriptoria',
+      siteId: 'scriptoria',
     });
   });
 });
